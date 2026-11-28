@@ -222,6 +222,15 @@ def test_bbox_from_str_rejects_malformed():
         bbox_from_str("a,b,c,d")
 
 
+@pytest.mark.parametrize("bad", ["nan,0,1,1", "0,0,100,NaN", "nan,nan,nan,nan"])
+def test_bbox_from_str_rejects_nan(bad):
+    # float("nan") parses, but a table area with it fails later with
+    # "cannot convert float NaN to integer" (lattice, hybrid) or finds nothing
+    # (stream, network).
+    with pytest.raises(ValueError, match="must be numbers"):
+        bbox_from_str(bad)
+
+
 def test_image_bbox_to_pdf_300_dpi_letter_page():
     pdf_bbox = image_bbox_to_pdf((300, 600, 1800, 1500), (2550, 3300), (612, 792))
 
