@@ -88,7 +88,7 @@ def cli(ctx, *args, **kwargs):
 
 @cli.command("lattice")
 @click.option(
-    "-q", "--quiet", is_flag=False, default=False, help="Suppress logs and warnings."
+    "-q", "--quiet", is_flag=True, default=False, help="Suppress logs and warnings."
 )
 @click.option(
     "-p",
@@ -275,7 +275,7 @@ def lattice(c, *args, **kwargs):
 
 @cli.command("stream")
 @click.option(
-    "-q", "--quiet", is_flag=False, default=False, help="Suppress logs and warnings."
+    "-q", "--quiet", is_flag=True, default=False, help="Suppress logs and warnings."
 )
 @click.option(
     "-p",
@@ -435,7 +435,7 @@ def stream(c, *args, **kwargs):
 
 @cli.command("hybrid")
 @click.option(
-    "-q", "--quiet", is_flag=False, default=False, help="Suppress logs and warnings."
+    "-q", "--quiet", is_flag=True, default=False, help="Suppress logs and warnings."
 )
 @click.option(
     "-p",
@@ -579,7 +579,7 @@ def hybrid(c, *args, **kwargs):
 
 @cli.command("network")
 @click.option(
-    "-q", "--quiet", is_flag=False, default=False, help="Suppress logs and warnings."
+    "-q", "--quiet", is_flag=True, default=False, help="Suppress logs and warnings."
 )
 @click.option(
     "-p",
