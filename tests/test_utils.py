@@ -1,6 +1,11 @@
 """Test to check intersection logic when no intersection area returned."""
 
+import contextlib
+import gzip
+import http.server
 import os
+import threading
+import zlib
 
 import playa.miner as pm
 import pytest
@@ -10,6 +15,7 @@ from playa.miner import LTTextBoxHorizontal
 import camelot
 from camelot.utils import bbox_from_str
 from camelot.utils import bbox_intersection_area
+from camelot.utils import download_url
 from camelot.utils import image_bbox_to_pdf
 from tests.doubles import TextlineStub
 
@@ -276,3 +282,70 @@ def test_image_bbox_to_pdf_rejects_degenerate_input(
 ):
     with pytest.raises(ValueError, match=message):
         image_bbox_to_pdf(bbox, image_size, pdf_size)
+
+
+def _raw_deflate(data):
+    """Deflate with no zlib wrapper, as some servers send it."""
+    compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    return compressor.compress(data) + compressor.flush()
+
+
+@contextlib.contextmanager
+def _serve_once(body, extra_headers):
+    """Serve `body` as application/pdf on localhost and yield the URL."""
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            for key, value in extra_headers.items():
+                self.send_header(key, value)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/table.pdf"
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+
+
+@pytest.mark.parametrize(
+    ("encode", "content_encoding"),
+    [
+        (lambda data: data, None),
+        (lambda data: data, "identity"),
+        (gzip.compress, "gzip"),
+        (gzip.compress, "x-gzip"),
+        (zlib.compress, "deflate"),
+        (_raw_deflate, "deflate"),
+    ],
+)
+def test_download_url_decodes_the_content_encoding(testdir, encode, content_encoding):
+    """A server may apply any coding download_url asked for in Accept-Encoding."""
+    with open(os.path.join(testdir, "foo.pdf"), "rb") as f:
+        expected = f.read()
+    headers = {} if content_encoding is None else {"Content-Encoding": content_encoding}
+    with _serve_once(encode(expected), headers) as url:
+        filepath = download_url(url)
+
+    with open(filepath, "rb") as f:
+        downloaded = f.read()
+    os.remove(filepath)
+    assert downloaded == expected
+    assert downloaded.startswith(b"%PDF-")
+
+
+def test_download_url_rejects_a_coding_it_did_not_ask_for():
+    """A server ignoring Accept-Encoding should say so, not write a bad PDF."""
+    with _serve_once(b"not really compressed", {"Content-Encoding": "br"}) as url:
+        with pytest.raises(NotImplementedError, match="Content-Encoding"):
+            download_url(url)
