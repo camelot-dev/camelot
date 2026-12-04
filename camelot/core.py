@@ -1424,7 +1424,11 @@ class TableList:
             writer = pd.ExcelWriter(filepath)
             for table in self._tables:
                 sheet_name = f"page-{table.page}-table-{table.order}"
-                table.df.to_excel(writer, sheet_name=sheet_name)
+                # Same defaults as Table.to_excel (#634): don't write
+                # pandas' positional row index and column header.
+                table.df.to_excel(
+                    writer, sheet_name=sheet_name, index=False, header=False
+                )
             writer.close()
             if compress:
                 zipname = os.path.join(os.path.dirname(path), root) + ".zip"
