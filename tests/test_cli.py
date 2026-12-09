@@ -392,3 +392,59 @@ def test_cli_group_help_invokes_config():
     result = runner.invoke(cli, ["lattice", "--help"])
     assert result.exit_code == 0
     assert "lattice" in result.output.lower()
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "hybrid", "network"])
+def test_cli_margins_reach_layout_kwargs(flavor, testdir):
+    """--margins has to become layout_kwargs; only stream used to do it."""
+    with TemporaryDirectory() as tempdir:
+        infile = os.path.join(testdir, "foo.pdf")
+        outfile = os.path.join(tempdir, "foo.csv")
+        with mock.patch("camelot.cli.read_pdf") as read_pdf:
+            read_pdf.return_value = mock.MagicMock(n=0)
+            result = CliRunner().invoke(
+                cli,
+                [
+                    flavor,
+                    "--margins",
+                    "0.3",
+                    "0.7",
+                    "0.9",
+                    "--format",
+                    "csv",
+                    "--output",
+                    outfile,
+                    infile,
+                ],
+            )
+        assert result.exit_code == 0, result.output
+        kwargs = read_pdf.call_args.kwargs
+        assert kwargs["layout_kwargs"] == {
+            "char_margin": 0.3,
+            "line_margin": 0.7,
+            "word_margin": 0.9,
+        }
+        # The triple must not also arrive as an unknown keyword.
+        assert "margins" not in kwargs
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "hybrid", "network"])
+def test_cli_default_margins_match_get_page_layout(flavor, testdir):
+    """Omitting --margins must not change what the parsers were doing before."""
+    import inspect
+
+    from camelot.utils import get_page_layout
+
+    defaults = inspect.signature(get_page_layout).parameters
+    with TemporaryDirectory() as tempdir:
+        infile = os.path.join(testdir, "foo.pdf")
+        outfile = os.path.join(tempdir, "foo.csv")
+        with mock.patch("camelot.cli.read_pdf") as read_pdf:
+            read_pdf.return_value = mock.MagicMock(n=0)
+            result = CliRunner().invoke(
+                cli, [flavor, "--format", "csv", "--output", outfile, infile]
+            )
+        assert result.exit_code == 0, result.output
+        layout_kwargs = read_pdf.call_args.kwargs["layout_kwargs"]
+        for name, value in layout_kwargs.items():
+            assert value == defaults[name].default
