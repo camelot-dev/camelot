@@ -76,6 +76,17 @@ def _infer_format(output, explicit):
     return _OUTPUT_FORMAT_BY_EXT.get(ext.lower())
 
 
+def _layout_kwargs(margins):
+    """Turn the --margins triple into the layout_kwargs read_pdf understands."""
+    if margins is None:
+        return {}
+    return {
+        "char_margin": margins[0],
+        "line_margin": margins[1],
+        "word_margin": margins[2],
+    }
+
+
 @click.group(name="camelot")
 @click.version_option(version=__version__)
 @click.pass_context
@@ -243,6 +254,7 @@ def lattice(c, *args, **kwargs):
     quiet = kwargs.pop("quiet")
     plot_type = kwargs.pop("plot_type")
     filepath = kwargs.pop("filepath")
+    layout_kwargs = _layout_kwargs(kwargs.pop("margins"))
 
     table_regions = list(kwargs["table_regions"])
     kwargs["table_regions"] = None if not table_regions else table_regions
@@ -262,7 +274,12 @@ def lattice(c, *args, **kwargs):
             raise click.UsageError("Please specify output file format using --format")
 
     tables = read_pdf(
-        filepath, pages=pages, flavor="lattice", suppress_stdout=quiet, **kwargs
+        filepath,
+        pages=pages,
+        flavor="lattice",
+        suppress_stdout=quiet,
+        layout_kwargs=layout_kwargs,
+        **kwargs,
     )
     click.echo(f"Found {tables.n} tables")
     if plot_type is not None:
@@ -396,16 +413,7 @@ def stream(c, *args, **kwargs):
     columns = list(kwargs["columns"])
     kwargs["columns"] = None if not columns else columns
 
-    margins = kwargs.pop("margins")
-
-    if margins is None:
-        layout_kwargs = {}
-    else:
-        layout_kwargs = {
-            "char_margin": margins[0],
-            "line_margin": margins[1],
-            "word_margin": margins[2],
-        }
+    layout_kwargs = _layout_kwargs(kwargs.pop("margins"))
 
     if plot_type is not None:
         if not _HAS_MPL:
@@ -548,6 +556,7 @@ def hybrid(c, *args, **kwargs):
     quiet = kwargs.pop("quiet")
     plot_type = kwargs.pop("plot_type")
     filepath = kwargs.pop("filepath")
+    layout_kwargs = _layout_kwargs(kwargs.pop("margins"))
 
     table_regions = list(kwargs["table_regions"])
     kwargs["table_regions"] = None if not table_regions else table_regions
@@ -566,7 +575,12 @@ def hybrid(c, *args, **kwargs):
             raise click.UsageError("Please specify output file format using --format")
 
     tables = read_pdf(
-        filepath, pages=pages, flavor="hybrid", suppress_stdout=quiet, **kwargs
+        filepath,
+        pages=pages,
+        flavor="hybrid",
+        suppress_stdout=quiet,
+        layout_kwargs=layout_kwargs,
+        **kwargs,
     )
     click.echo(f"Found {tables.n} tables")
     if plot_type is not None:
@@ -692,6 +706,7 @@ def network(c, *args, **kwargs):
     quiet = kwargs.pop("quiet")
     plot_type = kwargs.pop("plot_type")
     filepath = kwargs.pop("filepath")
+    layout_kwargs = _layout_kwargs(kwargs.pop("margins"))
 
     table_regions = list(kwargs["table_regions"])
     kwargs["table_regions"] = None if not table_regions else table_regions
@@ -710,7 +725,12 @@ def network(c, *args, **kwargs):
             raise click.UsageError("Please specify output file format using --format")
 
     tables = read_pdf(
-        filepath, pages=pages, flavor="network", suppress_stdout=quiet, **kwargs
+        filepath,
+        pages=pages,
+        flavor="network",
+        suppress_stdout=quiet,
+        layout_kwargs=layout_kwargs,
+        **kwargs,
     )
     click.echo(f"Found {tables.n} tables")
     if plot_type is not None:
