@@ -1372,27 +1372,27 @@ class TableList:
 
         return TableList(stitched)
 
-    def _write_file(self, f=None, **kwargs: Unpack[_Kw]) -> None:
+    def _write_file(self, f=None, **kwargs: Unpack[_Kw]) -> list[str]:
         dirname = kwargs["dirname"]
         root = kwargs["root"]
         ext = kwargs["ext"]
+        filenames = []
         for table in self._tables:
             filename = f"{root}-page-{table.page}-table-{table.order}{ext}"
             filepath = os.path.join(dirname, filename)
             to_format = self._format_func(table, f)
             to_format(filepath)
+            filenames.append(filename)
+        return filenames
 
-    def _compress_dir(self, **kwargs: Unpack[_Kw]) -> None:
-        path = kwargs["path"]
+    def _compress_dir(self, filenames: list[str], **kwargs: Unpack[_Kw]) -> None:
         dirname = kwargs["dirname"]
-        root = kwargs["root"]
-        ext = kwargs["ext"]
-        zipname = os.path.join(os.path.dirname(path), root) + ".zip"
-        with zipfile.ZipFile(zipname, "w", allowZip64=True) as z:
-            for table in self._tables:
-                filename = f"{root}-page-{table.page}-table-{table.order}{ext}"
-                filepath = os.path.join(dirname, filename)
-                z.write(filepath, os.path.basename(filepath))
+        zipname = os.path.join(os.path.dirname(kwargs["path"]), kwargs["root"]) + ".zip"
+        with zipfile.ZipFile(
+            zipname, "w", zipfile.ZIP_DEFLATED, allowZip64=True, compresslevel=9
+        ) as z:
+            for filename in filenames:
+                z.write(os.path.join(dirname, filename), filename)
 
     def export(self, path: str, f="csv", compress=False):
         """Export the list of tables to specified file format.
@@ -1416,9 +1416,9 @@ class TableList:
         kwargs: _Kw = {"path": path, "dirname": dirname, "root": root, "ext": ext}
 
         if f in ["csv", "html", "json", "markdown"]:
-            self._write_file(f=f, **kwargs)
+            filenames = self._write_file(f=f, **kwargs)
             if compress:
-                self._compress_dir(**kwargs)
+                self._compress_dir(filenames, **kwargs)
         elif f == "excel":
             filepath = os.path.join(dirname, basename)
             writer = pd.ExcelWriter(filepath)
@@ -1431,14 +1431,10 @@ class TableList:
                 )
             writer.close()
             if compress:
-                zipname = os.path.join(os.path.dirname(path), root) + ".zip"
-                with zipfile.ZipFile(zipname, "w", allowZip64=True) as z:
-                    z.write(filepath, os.path.basename(filepath))
+                self._compress_dir([basename], **kwargs)
         elif f == "sqlite":
             filepath = os.path.join(dirname, basename)
             for table in self._tables:
                 table.to_sqlite(filepath)
             if compress:
-                zipname = os.path.join(os.path.dirname(path), root) + ".zip"
-                with zipfile.ZipFile(zipname, "w", allowZip64=True) as z:
-                    z.write(filepath, os.path.basename(filepath))
+                self._compress_dir([basename], **kwargs)
