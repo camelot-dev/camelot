@@ -49,6 +49,16 @@ def test_export_excel(tables, tmp_path):
     assert set(pd.ExcelFile(out).sheet_names) == {"page-1-table-1", "page-2-table-1"}
 
 
+def test_export_excel_omits_index_and_header(tables, tmp_path):
+    # Regression for #634: the multi-table excel export (used by the CLI)
+    # wrote pandas' positional index column and 0, 1, ... header row.
+    out = tmp_path / "out.xlsx"
+    tables.export(str(out), f="excel")
+    sheets = pd.read_excel(out, sheet_name=None, header=None)
+    assert sheets["page-1-table-1"].values.tolist() == [["a", "b"], ["c", "d"]]
+    assert sheets["page-2-table-1"].values.tolist() == [["e", "f"]]
+
+
 def test_export_sqlite(tables, tmp_path):
     out = tmp_path / "out.sqlite"
     tables.export(str(out), f="sqlite")
