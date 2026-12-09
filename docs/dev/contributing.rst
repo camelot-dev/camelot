@@ -102,6 +102,8 @@ We recommend that your pull request complies with the following guidelines:
 
 .. _the seven rules of a great git commit message: https://chris.beams.io/posts/git-commit/
 
+- Author your commits under your own name and email, not those of a tool or AI assistant, and don't add ``Co-authored-by:`` trailers for tools to your commits. If you used an AI assistant, say so in the pull request description instead. You are the author and you are responsible for the change.
+
 - Please prefix your title of your pull request with [MRG] (Ready for Merge), if the contribution is complete and ready for a detailed review. An incomplete pull request's title should be prefixed with [WIP] (to indicate a work in progress), and changed to [MRG] when it's complete. A good `task list`_ in the PR description will ensure that other people get a fair idea of what it proposes to do, which will also increase collaboration.
 
 .. _task list: https://blog.github.com/2013-01-09-task-lists-in-gfm-issues-pulls-comments/
