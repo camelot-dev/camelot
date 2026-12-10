@@ -61,6 +61,20 @@ def test_two_tables_same_columns_get_stacked():
     assert list(result.iloc[:, 1]) == ["Alice", "Bob", "Charlie", "Diana"]
 
 
+def test_stacked_table_shape_matches_its_df():
+    # Parsers set Table.shape from the df; the stacked table must too, or
+    # repr() and TableList.filter(min_rows=...) keep the first page's size.
+    tables = []
+    for page, rows in ((1, [["1", "Alice"], ["2", "Bob"]]), (2, [["3", "Cleo"]])):
+        t = _make_table(pd.DataFrame(rows), page=page)
+        t.shape = t.df.shape
+        tables.append(t)
+    stacked = TableList(tables).stack_contiguous()
+    assert stacked[0].shape == stacked[0].df.shape == (3, 2)
+    assert repr(stacked[0]) == "<Table shape=(3, 2)>"
+    assert stacked.filter(min_rows=3).n == 1
+
+
 def test_two_tables_different_columns_not_stacked():
     df1 = pd.DataFrame([["a", "b"]])
     df2 = pd.DataFrame([["c", "d", "e"]])  # different ncols

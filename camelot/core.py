@@ -1141,6 +1141,9 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
         out_dfs.append(nxt_df)
 
     out.df = pd.concat(out_dfs, ignore_index=True)
+    # `shape` is a plain attribute the parsers set from df; keep it in step
+    # so repr() and TableList.filter(min_rows=...) see the stacked size.
+    out.shape = out.df.shape
 
     # Average per-table quality metrics across the run. `confidence` is a
     # read-only @property derived from accuracy + whitespace (#659/#739),
