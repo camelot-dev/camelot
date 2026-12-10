@@ -10,6 +10,7 @@ from playa.miner import LTTextBoxHorizontal
 import camelot
 from camelot.utils import bbox_from_str
 from camelot.utils import bbox_intersection_area
+from camelot.utils import flag_font_size
 from camelot.utils import image_bbox_to_pdf
 from tests.doubles import TextlineStub
 
@@ -32,6 +33,36 @@ def test_bbox_intersection_text(testdir):
     pdftextelement2 = get_text_from_pdf(filename2)
 
     assert bbox_intersection_area(pdftextelement1, pdftextelement2) == 0.0
+
+
+class _CharStub:
+    """Minimal stand-in for a PDFMiner LTChar: text plus its glyph box size."""
+
+    def __init__(self, text, size):
+        self._text = text
+        self.height = size
+        self.width = size
+
+    def get_text(self):
+        return self._text
+
+
+def _chars(*runs):
+    return [_CharStub(ch, size) for text, size in runs for ch in text]
+
+
+@pytest.mark.parametrize("direction", ["horizontal", "vertical"])
+@pytest.mark.parametrize(
+    ("runs", "expected"),
+    [
+        ([("H", 10), ("2", 6), ("O", 10)], "H<s>2</s>O"),
+        ([("x", 10), ("2", 6), ("+y", 10), ("2", 6)], "x<s>2</s>+y<s>2</s>"),
+        ([("1", 6), ("st place", 10)], "<s>1</s>st place"),
+        ([("Area 10", 10), ("3", 6), (" km", 10)], "Area 10<s>3</s> km"),
+    ],
+)
+def test_flag_font_size_keeps_reading_order(runs, expected, direction):
+    assert flag_font_size(_chars(*runs), direction) == expected
 
 
 # --- Coverage for camelot.utils helpers refactored in #718 -------------------
