@@ -90,6 +90,19 @@ def test_table_to_excel_roundtrip(tmp_path):
     assert back.iloc[0, 1] == "y"
 
 
+def test_table_to_excel_append_with_xlsxwriter_default(tmp_path):
+    out = tmp_path / "tables.xlsx"
+    _table([["first", "row"]], page=1).to_excel(str(out))
+
+    # Simulate pandas' default when XlsxWriter is installed.
+    with pd.option_context("io.excel.xlsx.writer", "xlsxwriter"):
+        _table([["second", "row"]], page=2).to_excel(str(out), mode="a")
+
+    sheets = pd.read_excel(out, sheet_name=None, header=None)
+    assert sheets["page-1-table-1"].values.tolist() == [["first", "row"]]
+    assert sheets["page-2-table-1"].values.tolist() == [["second", "row"]]
+
+
 def test_table_to_sqlite(tmp_path):
     t = _table([["x", "y"]], page=3, order=2)
     out = tmp_path / "t.sqlite"
