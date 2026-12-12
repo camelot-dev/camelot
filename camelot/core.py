@@ -523,6 +523,9 @@ class Table:
     Attributes
     ----------
     df : :class:`pandas.DataFrame`
+    background_colors : :class:`pandas.DataFrame` or None
+        Estimated cell backgrounds as RGB hex strings, aligned with ``df``.
+        Only populated when ``extract_background_colors=True``.
     shape : tuple
         Shape of the table.
     accuracy : float
@@ -543,6 +546,7 @@ class Table:
         self.rows = rows
         self.cells = [[Cell(c[0], r[1], c[1], r[0]) for c in cols] for r in rows]
         self.df = pd.DataFrame()
+        self.background_colors: pd.DataFrame | None = None
         self.shape = (0, 0)
         self.accuracy = 0
         self.whitespace = 0
@@ -721,6 +725,44 @@ class Table:
             "page": self.page,
             "confidence": round(self.confidence, 4),
         }
+
+    def _set_background_colors(self, image, bounds):
+        """Sample the rendered page inside each cell retained in the text frame."""
+        left, bottom, right, top = bounds
+        h, w = image.shape[:2]
+        sx = w / (right - left)
+        sy = h / (top - bottom)
+
+        def sample(cell):
+            # PDF coordinates start at the bottom left. Clip both axes before
+            # slicing so a negative index never wraps to the opposite edge.
+            x0 = max(0, round((cell.x1 - left) * sx))
+            x1 = min(w, round((cell.x2 - left) * sx))
+            y0 = max(0, round((top - cell.y2) * sy))
+            y1 = min(h, round((top - cell.y1) * sy))
+            if x1 <= x0 or y1 <= y0:
+                return None
+            # Inset to skip borders. The most frequent pixel usually belongs
+            # to the background even when a glyph covers the cell centre.
+            dx, dy = (x1 - x0) // 12, (y1 - y0) // 12
+            area = image[y0 + dy : y1 - dy, x0 + dx : x1 - dx]
+            # Nearest-neighbour sampling bounds the work for large cells
+            # without blending foreground and background colours.
+            pixels = cv2.resize(area, (32, 32), interpolation=cv2.INTER_NEAREST_EXACT)
+            b, g, r = pixels.reshape(-1, 3).astype(np.uint32).T
+            colors, counts = np.unique((r << 16) | (g << 8) | b, return_counts=True)
+            return f"#{colors[counts.argmax()]:06x}"
+
+        # Hybrid filters empty rows and columns but keeps their original labels.
+        self.background_colors = pd.DataFrame(
+            [
+                [sample(self.cells[i][j]) for j in self.df.columns]
+                for i in self.df.index
+            ],
+            index=self.df.index,
+            columns=self.df.columns,
+            dtype=object,
+        )
 
     def get_pdf_image(self):
         """Compute pdf image and cache it."""
@@ -1146,6 +1188,18 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
     # `shape` is a plain attribute the parsers set from df; keep it in step
     # so repr() and TableList.filter(min_rows=...) see the stacked size.
     out.shape = out.df.shape
+
+    # Apply the same repeated-header decision to colors as to the text.
+    if any(t.background_colors is not None for t in run):
+        out.background_colors = pd.concat(
+            [
+                t.background_colors.tail(len(df))
+                if t.background_colors is not None
+                else pd.DataFrame(index=df.index, columns=df.columns, dtype=object)
+                for t, df in zip(run, out_dfs, strict=True)
+            ],
+            ignore_index=True,
+        )
 
     # Average per-table quality metrics across the run. `confidence` is a
     # read-only @property derived from accuracy + whitespace (#659/#739),
