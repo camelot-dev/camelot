@@ -1000,7 +1000,9 @@ class Table:
         kw.update(kwargs)
         # Context-manage the writer: a bare ExcelWriter that is never closed
         # leaves the workbook unflushed (empty file) on pandas >= 2.
-        with pd.ExcelWriter(path, mode=mode) as writer:
+        # Pandas prefers XlsxWriter when installed, but it cannot append sheets.
+        engine = "openpyxl" if mode == "a" else None
+        with pd.ExcelWriter(path, mode=mode, engine=engine) as writer:
             self.df.to_excel(writer, sheet_name=sheet_name, **kw)
 
     def to_html(self, path, **kwargs):
