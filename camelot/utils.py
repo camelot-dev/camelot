@@ -1263,19 +1263,17 @@ def flag_font_size(
     else:
         raise ValueError("Invalid direction provided. Use 'horizontal' or 'vertical'.")
 
-    # Group characters by size
-    size_groups: dict[float, list[str]] = {}
-    for text, size in d:
-        size_groups.setdefault(size, []).append(text)
-
     # Check if we have multiple font sizes
-    if len(size_groups) > 1:
-        min_size = min(size_groups.keys())
+    sizes = {size for _, size in d}
+    if len(sizes) > 1:
+        min_size = min(sizes)
         flist: list[str] = []
 
-        for size, chars in size_groups.items():
-            combined_chars = "".join(chars).strip()
-            if combined_chars:
+        # Walk runs of consecutive same-size characters so the text keeps
+        # its reading order ("H<s>2</s>O", not "HO<s>2</s>").
+        for size, run in groupby(d, itemgetter(1)):
+            combined_chars = "".join(text for text, _ in run)
+            if combined_chars.strip():
                 if size == min_size:
                     flist.append(f"<s>{combined_chars}</s>")
                 else:
