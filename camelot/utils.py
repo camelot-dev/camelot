@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import atexit
+import gzip
 import math
 import os
 import random
@@ -11,6 +12,7 @@ import shutil
 import string
 import tempfile
 import warnings
+import zlib
 from bisect import bisect_left
 from collections.abc import Callable
 from itertools import groupby
@@ -84,6 +86,29 @@ def random_string(length):
     return "".join(random.choices(_RANDOM_STRING_ALPHABET, k=length))  # noqa S311
 
 
+def _decode_content_encoding(data: bytes, content_encoding: str) -> bytes:
+    """Undo the content coding a server applied to a response body.
+
+    ``urlopen`` hands back the bytes exactly as they arrived, so whatever
+    we ask for in ``Accept-Encoding`` we have to undo here. Only the
+    codings listed in that header are handled; anything else is a server
+    ignoring it, which is worth a clear error rather than a PDF parse
+    failure several frames later.
+    """
+    coding = content_encoding.strip().lower()
+    if coding in ("", "identity"):
+        return data
+    if coding in ("gzip", "x-gzip"):
+        return gzip.decompress(data)
+    if coding == "deflate":
+        # RFC 9110 means zlib-wrapped, but raw deflate is common in the wild.
+        try:
+            return zlib.decompress(data)
+        except zlib.error:
+            return zlib.decompress(data, -zlib.MAX_WBITS)
+    raise NotImplementedError(f"Unsupported Content-Encoding: {content_encoding}")
+
+
 def download_url(url: str) -> str | Path:
     """Download file from specified URL.
 
@@ -102,14 +127,19 @@ def download_url(url: str) -> str | Path:
         # Valid url checking has been done in function is_url
         headers = {
             "User-Agent": "Mozilla/5.0",
-            "Accept-Encoding": "gzip;q=1.0, deflate;q=0.9, br;q=0.8, compress;q=0.7, *;q=0.1",
+            # Ask only for codings _decode_content_encoding can undo.
+            "Accept-Encoding": "gzip;q=1.0, deflate;q=0.9, identity;q=0.5",
         }
         request = Request(url, None, headers)  # noqa: S310 - documented URL feature
         obj = urlopen(request)  # noqa: S310 - user-supplied PDF URL; documented feature
         content_type = obj.info().get_content_type()
         if content_type != "application/pdf":
             raise NotImplementedError("File format not supported")
-        f.write(obj.read())
+        f.write(
+            _decode_content_encoding(
+                obj.read(), obj.headers.get("Content-Encoding", "")
+            )
+        )
     filepath = os.path.join(os.path.dirname(f.name), filename)
     shutil.move(f.name, filepath)
     return filepath
