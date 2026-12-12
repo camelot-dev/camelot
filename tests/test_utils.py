@@ -6,16 +6,19 @@ import http.server
 import os
 import threading
 import zlib
+from unittest import mock
 
 import playa.miner as pm
 import pytest
 from playa.miner import LAParams
+from playa.miner import LTChar
 from playa.miner import LTTextBoxHorizontal
 
 import camelot
 from camelot.utils import bbox_from_str
 from camelot.utils import bbox_intersection_area
 from camelot.utils import download_url
+from camelot.utils import flag_font_size
 from camelot.utils import image_bbox_to_pdf
 from tests.doubles import TextlineStub
 
@@ -38,6 +41,37 @@ def test_bbox_intersection_text(testdir):
     pdftextelement2 = get_text_from_pdf(filename2)
 
     assert bbox_intersection_area(pdftextelement1, pdftextelement2) == 0.0
+
+
+def _char_stub(text, size):
+    """Stand-in for a PDFMiner LTChar: text plus its glyph box size.
+
+    ``spec=LTChar`` keeps the typeguard session happy with the
+    ``list[LTChar | LTAnno]`` annotation of flag_font_size.
+    """
+    char = mock.MagicMock(spec=LTChar)
+    char.get_text.return_value = text
+    char.height = float(size)
+    char.width = float(size)
+    return char
+
+
+def _chars(*runs):
+    return [_char_stub(ch, size) for text, size in runs for ch in text]
+
+
+@pytest.mark.parametrize("direction", ["horizontal", "vertical"])
+@pytest.mark.parametrize(
+    ("runs", "expected"),
+    [
+        ([("H", 10), ("2", 6), ("O", 10)], "H<s>2</s>O"),
+        ([("x", 10), ("2", 6), ("+y", 10), ("2", 6)], "x<s>2</s>+y<s>2</s>"),
+        ([("1", 6), ("st place", 10)], "<s>1</s>st place"),
+        ([("Area 10", 10), ("3", 6), (" km", 10)], "Area 10<s>3</s> km"),
+    ],
+)
+def test_flag_font_size_keeps_reading_order(runs, expected, direction):
+    assert flag_font_size(_chars(*runs), direction) == expected
 
 
 # --- Coverage for camelot.utils helpers refactored in #718 -------------------
@@ -226,6 +260,15 @@ def test_bbox_from_str_rejects_malformed():
         bbox_from_str("1,2,3")
     with pytest.raises(ValueError, match="must be numbers"):
         bbox_from_str("a,b,c,d")
+
+
+@pytest.mark.parametrize("bad", ["nan,0,1,1", "0,0,100,NaN", "nan,nan,nan,nan"])
+def test_bbox_from_str_rejects_nan(bad):
+    # float("nan") parses, but a table area with it fails later with
+    # "cannot convert float NaN to integer" (lattice, hybrid) or finds nothing
+    # (stream, network).
+    with pytest.raises(ValueError, match="must be numbers"):
+        bbox_from_str(bad)
 
 
 def test_image_bbox_to_pdf_300_dpi_letter_page():
