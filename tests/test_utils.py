@@ -1,10 +1,12 @@
 """Test to check intersection logic when no intersection area returned."""
 
 import os
+from unittest import mock
 
 import playa.miner as pm
 import pytest
 from playa.miner import LAParams
+from playa.miner import LTChar
 from playa.miner import LTTextBoxHorizontal
 
 import camelot
@@ -35,20 +37,21 @@ def test_bbox_intersection_text(testdir):
     assert bbox_intersection_area(pdftextelement1, pdftextelement2) == 0.0
 
 
-class _CharStub:
-    """Minimal stand-in for a PDFMiner LTChar: text plus its glyph box size."""
+def _char_stub(text, size):
+    """Stand-in for a PDFMiner LTChar: text plus its glyph box size.
 
-    def __init__(self, text, size):
-        self._text = text
-        self.height = size
-        self.width = size
-
-    def get_text(self):
-        return self._text
+    ``spec=LTChar`` keeps the typeguard session happy with the
+    ``list[LTChar | LTAnno]`` annotation of flag_font_size.
+    """
+    char = mock.MagicMock(spec=LTChar)
+    char.get_text.return_value = text
+    char.height = float(size)
+    char.width = float(size)
+    return char
 
 
 def _chars(*runs):
-    return [_CharStub(ch, size) for text, size in runs for ch in text]
+    return [_char_stub(ch, size) for text, size in runs for ch in text]
 
 
 @pytest.mark.parametrize("direction", ["horizontal", "vertical"])
