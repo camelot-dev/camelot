@@ -289,14 +289,13 @@ def test_cli_quiet(testdir):
         runner = CliRunner()
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            # --quiet takes a value (is_flag=False); passed bare, it swallowed
-            # "--format" and the command exited with a usage error.
+            # --quiet is a flag, so it takes no value and does not swallow
+            # the option or the filepath that follows it.
             result = runner.invoke(
                 cli,
                 [
                     "stream",
                     "--quiet",
-                    "true",
                     "--format",
                     "csv",
                     "--output",
@@ -306,6 +305,13 @@ def test_cli_quiet(testdir):
             )
         assert result.exit_code == 0, result.output
         assert [str(w.message) for w in caught] == []
+
+        # The filepath is the other token a value-taking --quiet would eat.
+        result = runner.invoke(
+            cli,
+            ["stream", "--format", "csv", "--output", outfile, "--quiet", infile],
+        )
+        assert result.exit_code == 0, result.output
 
 
 def test_cli_lattice_plot_type():
