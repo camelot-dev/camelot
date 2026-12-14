@@ -1211,9 +1211,6 @@ class TableList:
     def __iter__(self) -> Iterator[Table]:  # noqa D105
         return iter(self._tables)
 
-    def __next__(self) -> Table:  # noqa D105
-        return next(self)
-
     @staticmethod
     def _format_func(table, f):
         return getattr(table, f"to_{f}")
