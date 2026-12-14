@@ -1427,7 +1427,7 @@ class TableList:
             self._export_to_dir(path, f, os.path.dirname(path), compress=False)
 
     def _export_to_dir(
-        self, path: str, f: str, dirname: str, *, compress: bool
+        self, path: str, f: object, dirname: str, *, compress: bool
     ) -> None:
         """Write tables into the output directory or a ZIP staging directory."""
         basename = os.path.basename(path)
