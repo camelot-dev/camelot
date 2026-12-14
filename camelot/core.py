@@ -1095,6 +1095,9 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
 
     for nxt in run[1:]:
         nxt_copy = copy.deepcopy(nxt)
+        drop_header = drop_repeated_header and not nxt_copy.df.empty
+        out_dfs.append(nxt_copy.df.iloc[1:] if drop_header else nxt_copy.df)
+
         # Shift the upcoming table's geometry so its top sits at the
         # current bottom of `out`. PDF coords: y0 = bottom, y1 = top
         # within each table (rows are stored as (top_y, bottom_y) tuples
@@ -1108,7 +1111,15 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
         # bbox means there's no meaningful page geometry to stitch.
         if out._bbox is not None and nxt_copy._bbox is not None:
             out_bottom = out._bbox[1]
-            nxt_top = nxt_copy._bbox[3]
+            if drop_header:
+                nxt_copy.rows = nxt_copy.rows[1:]
+                nxt_copy.cells = nxt_copy.cells[1:]
+                if not nxt_copy.rows:
+                    continue
+                # Join at the first retained row, leaving no header-sized gap.
+                nxt_top = nxt_copy.rows[0][0]
+            else:
+                nxt_top = nxt_copy._bbox[3]
             dy = out_bottom - nxt_top
             nxt_copy.rows = [(r0 + dy, r1 + dy) for (r0, r1) in nxt_copy.rows]
             for row in nxt_copy.cells:
@@ -1137,11 +1148,11 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
                 out._bbox[3],  # original top
             )
 
-        nxt_df = nxt_copy.df
-        if drop_repeated_header and not nxt_df.empty:
-            nxt_df = nxt_df.iloc[1:].reset_index(drop=True)
-        out_dfs.append(nxt_df)
-
+    # The first table may already have built its row lookup during parsing.
+    # Rebuild lazily against the stitched rows on the next lookup.
+    out._rows_np_cache = None
+    out._neg_y_tops_list = None
+    out._rows_disjoint = False
     out.df = pd.concat(out_dfs, ignore_index=True)
     # `shape` is a plain attribute the parsers set from df; keep it in step
     # so repr() and TableList.filter(min_rows=...) see the stacked size.

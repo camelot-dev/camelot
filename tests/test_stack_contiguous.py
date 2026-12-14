@@ -9,6 +9,8 @@ import pytest
 
 from camelot.core import Table
 from camelot.core import TableList
+from camelot.utils import get_table_index
+from tests.doubles import TextlineStub
 
 
 def _make_table(df, page=1, order=1, cols_x=(0, 100, 200), rows_y=(300, 200, 100)):
@@ -115,6 +117,52 @@ def test_match_first_row_keeps_only_first_header():
     assert result.shape == (4, 2)
     # No second 'ID'/'Name' header lurking in the body.
     assert "ID" not in result.iloc[1:].values.flatten().tolist()
+
+
+def test_drop_repeated_headers_keeps_cell_data_and_geometry_aligned():
+    header = ["ID", "Name"]
+    first = _make_table(pd.DataFrame([header, ["1", "Alice"]]))
+    header_only = _make_table(pd.DataFrame([header]), page=2, rows_y=(500, 450))
+    last = _make_table(
+        pd.DataFrame([header, ["2", "Bob"], ["3", "Charlie"]]),
+        page=3,
+        rows_y=(400, 320, 290, 230),
+    )
+    tables = TableList([first, header_only, last])
+    for table in tables:
+        for row, values in zip(table.cells, table.df.values, strict=True):
+            for cell, text in zip(row, values, strict=True):
+                cell.text = text
+
+    stacked = tables.stack_contiguous(match="first_row")[0]
+    assert stacked.data == stacked.df.values.tolist()
+    # No gap for the skipped page or for the 80-point header on page 3.
+    assert stacked.rows == [*first.rows, (100, 70), (70, 10)]
+    assert stacked._bbox == (0, 10, 200, 300)
+    assert stacked.cells[2][0].lt == (0, 100)
+    assert stacked.cells[3][1].rb == (200, 10)
+    assert last.data[0] == header
+    assert last.cells[1][0].lt == (0, 320)
+
+
+@pytest.mark.parametrize(
+    ("match", "keep", "last_row"),
+    [("column_count", False, 3), ("first_row", True, 3), ("first_row", False, 2)],
+)
+def test_stacked_table_can_look_up_continuation_rows(match, keep, last_row):
+    df = pd.DataFrame([["ID", "Name"], ["1", "Alice"]])
+    first = _make_table(df)
+    # Parsing populates the first table's row lookup before stacking.
+    get_table_index(first, TextlineStub(10, 135, 20, 145), direction="horizontal")
+    stacked = TableList([first, _make_table(df, page=2)]).stack_contiguous(
+        match=match, keep_first_header=keep
+    )[0]
+    top, bottom = stacked.rows[-1]
+    textline = TextlineStub(10, bottom + 5, 20, top - 5)
+    indices, _ = get_table_index(stacked, textline, direction="horizontal")
+    assert indices == [(last_row, 0, textline.get_text())]
+    assert len(stacked._rows_np) == len(stacked.rows) == stacked.shape[0]
+    assert len(first._rows_np) == 2
 
 
 def test_match_first_row_keep_repeated_header_when_requested():
