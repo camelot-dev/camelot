@@ -110,3 +110,12 @@ def test_table_to_sqlite(tmp_path):
     with closing(sqlite3.connect(str(out))) as conn:
         rows = conn.execute('SELECT * FROM "page-3-table-2"').fetchall()
     assert rows == [("x", "y")]
+
+
+@pytest.mark.parametrize("fmt", ["xlsx", "CSV", "md", None])
+def test_export_unknown_format(tmp_path, fmt):
+    """An unknown format raises instead of writing nothing."""
+    tables = TableList([_table([["a", "b"]])])
+    with pytest.raises(ValueError, match="Unknown export format"):
+        tables.export(str(tmp_path / "out.xlsx"), f=fmt)
+    assert not list(tmp_path.iterdir())

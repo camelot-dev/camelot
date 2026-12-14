@@ -1440,3 +1440,8 @@ class TableList:
                 table.to_sqlite(filepath)
             if compress:
                 self._compress_dir([basename], **kwargs)
+        else:
+            raise ValueError(
+                f"Unknown export format {f!r}: use csv, excel, html, json, "
+                "markdown or sqlite"
+            )
