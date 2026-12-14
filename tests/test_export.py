@@ -1,4 +1,6 @@
 import sqlite3
+import tempfile
+import zipfile
 from contextlib import closing
 
 import pandas as pd
@@ -72,9 +74,25 @@ def test_export_sqlite(tables, tmp_path):
 @pytest.mark.parametrize(
     "fmt,ext", [("csv", ".csv"), ("excel", ".xlsx"), ("sqlite", ".sqlite")]
 )
-def test_export_compress_makes_zip(tables, tmp_path, fmt, ext):
+def test_export_compress_makes_zip(tables, tmp_path, monkeypatch, fmt, ext):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
     tables.export(str(tmp_path / f"out{ext}"), f=fmt, compress=True)
-    assert (tmp_path / "out.zip").exists()
+
+    archive = tmp_path / "out.zip"
+    assert list(tmp_path.iterdir()) == [archive]
+    with zipfile.ZipFile(archive) as z:
+        assert z.namelist()
+        assert z.testzip() is None
+
+
+def test_compressed_export_cleans_up_on_archive_error(tables, tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+
+    with pytest.raises(FileNotFoundError):
+        tables.export(str(tmp_path / "missing" / "out.csv"), compress=True)
+
+    assert not list(tmp_path.iterdir())
 
 
 def test_table_to_excel_roundtrip(tmp_path):
