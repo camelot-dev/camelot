@@ -1420,11 +1420,18 @@ class TableList:
             Whether or not to add files to a ZIP archive.
 
         """
-        dirname = os.path.dirname(path)
+        if compress:
+            with tempfile.TemporaryDirectory() as dirname:
+                self._export_to_dir(path, f, dirname, compress=True)
+        else:
+            self._export_to_dir(path, f, os.path.dirname(path), compress=False)
+
+    def _export_to_dir(
+        self, path: str, f: object, dirname: str, *, compress: bool
+    ) -> None:
+        """Write tables into the output directory or a ZIP staging directory."""
         basename = os.path.basename(path)
         root, ext = os.path.splitext(basename)
-        if compress:
-            dirname = tempfile.mkdtemp()
 
         kwargs: _Kw = {"path": path, "dirname": dirname, "root": root, "ext": ext}
 
