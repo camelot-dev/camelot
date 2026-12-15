@@ -996,7 +996,7 @@ class Table:
         # NB: no "encoding" key — pandas >= 2 removed it from to_excel and
         # passing it raises TypeError.
         kw = {"index": False, "header": False}
-        sheet_name = f"page-{self.page}-table-{self.order}"
+        sheet_name = kwargs.pop("sheet_name", f"page-{self.page}-table-{self.order}")
         kw.update(kwargs)
         # Context-manage the writer: a bare ExcelWriter that is never closed
         # leaves the workbook unflushed (empty file) on pandas >= 2.
