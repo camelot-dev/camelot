@@ -35,6 +35,35 @@ To process background lines, you can pass ``process_background=True``.
   :file: ../_static/csv/background_lines.csv
   :class: full-width
 
+Read cell background colors
+---------------------------
+
+If a table uses color to encode meaning, pass ``extract_background_colors=True``.
+The result is a DataFrame with the same row and column labels as ``table.df``.
+For example, the second table in the PDF above has a red header.
+
+.. code-block:: pycon
+
+    >>> tables = camelot.read_pdf(
+    ...     "background_lines.pdf",
+    ...     process_background=True,
+    ...     extract_background_colors=True,
+    ... )
+    >>> table = tables[1]
+    >>> table.background_colors.iloc[0, 0]
+    '#cc2229'
+    >>> table.df.where(table.background_colors == "#cc2229")
+
+Camelot estimates each background from the most frequent RGB color sampled
+inside the cell, away from the borders. Unpainted white cells appear as
+``#ffffff``. Cells outside the visible page have a missing value. This works
+best for solid fills. Dense text, images, gradients and inaccurate cell
+boundaries can affect the estimate.
+
+The option is independent of ``process_background``. It reuses the rendered
+page when available. Even a text-only or vector parser needs a page image
+to estimate colors. By default, ``table.background_colors`` is ``None``.
+
 Bridge gaps in ruled lines
 --------------------------
 

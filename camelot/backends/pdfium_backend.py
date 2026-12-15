@@ -51,7 +51,13 @@ class PdfiumBackend(ConversionBackend):
         finally:
             doc.close()
 
-    def to_array(self, pdf_path: str, resolution: int = 300, page: int = 1):
+    def to_array(
+        self,
+        pdf_path: str,
+        resolution: int = 300,
+        page: int = 1,
+        password: str | None = None,
+    ):
         """Render a page straight to a BGR uint8 ndarray — no PNG round-trip.
 
         Same pixels as :meth:`convert` would have written, returned in
@@ -63,7 +69,7 @@ class PdfiumBackend(ConversionBackend):
 
         if not self.installed():
             raise OSError(f"pypdfium2 is not available: {PDFIUM_EXC!r}")
-        doc = pdfium.PdfDocument(pdf_path)
+        doc = pdfium.PdfDocument(pdf_path, password=password)
         try:
             doc.init_forms()
             image = doc[page - 1].render(scale=resolution / 72).to_pil()

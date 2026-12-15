@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import IO
 from typing import Any
 
+import cv2
+import numpy as np
 import playa
 from playa.exceptions import PDFPasswordIncorrect
 from playa.exceptions import PDFTextExtractionNotAllowed
@@ -19,8 +21,11 @@ from playa.miner import LTChar
 from playa.miner import LTImage
 from playa.miner import LTTextLineHorizontal
 from playa.miner import LTTextLineVertical
+from playa.utils import transform_bbox
 
+from .backends.pdfium_backend import PdfiumBackend
 from .core import TableList
+from .image_processing import undo_rotation
 from .parsers import Hybrid
 from .parsers import Lattice
 from .parsers import MachineLearning
@@ -149,6 +154,8 @@ class PDFHandler:
         Password for decryption.
     debug : bool, optional (default: False)
         Whether the parser should store debug information during parsing.
+    extract_background_colors : bool, optional (default: False)
+        Sample visible cell backgrounds from the page image.
     """
 
     def __init__(
@@ -157,8 +164,10 @@ class PDFHandler:
         pages="1",
         password=None,
         debug=False,
+        extract_background_colors=False,
     ):
         self.debug = debug
+        self.extract_background_colors = extract_background_colors
         resolved, self.is_temp_file = _resolve_filepath(filepath)
         self.filepath: str | Path = resolved
 
@@ -474,6 +483,7 @@ class PDFHandler:
                         base_kwargs=kwargs,
                         per_page=per_page,
                         suppress_stdout=suppress_stdout,
+                        render_cache=render_cache,
                     )
                 )
         except PDFPasswordIncorrect as e:
@@ -491,6 +501,7 @@ class PDFHandler:
         base_kwargs: dict[str, Any] | None = None,
         per_page: dict[int, dict[str, Any]] | None = None,
         suppress_stdout: bool = False,
+        render_cache: dict[int, str] | None = None,
     ):
         """Extract tables by calling parser.get_tables on a single page PDF.
 
@@ -513,6 +524,8 @@ class PDFHandler:
             Page-number-keyed kwargs overrides (already validated upstream).
         suppress_stdout : bool, optional (default: False)
             Suppress per-page progress logs.
+        render_cache : dict, optional
+            Images produced by automatic flavor detection, keyed by page number.
 
         Returns
         -------
@@ -549,4 +562,44 @@ class PDFHandler:
             layout_kwargs=layout_kwargs,
         )
         tables = page_parser.extract_tables()
+        if self.extract_background_colors and tables:
+            self._sample_backgrounds(
+                tables,
+                page,
+                page_parser,
+                dimensions,
+                rotation,
+                (render_cache or {}).get(page_no),
+            )
         return tables
+
+    def _sample_backgrounds(self, tables, page, parser, dimensions, rotation, cached):
+        """Sample while the page and any temporary input file still exist."""
+        lattice = parser.lattice_parser if isinstance(parser, Hybrid) else parser
+        raster = getattr(lattice, "pdf_image", None)
+        if isinstance(parser, MachineLearning):
+            # The model's grid uses the full RGB render, before any cropping.
+            raster = np.asarray(parser._image_rgb)[:, :, ::-1]
+        # Lattice and ML scale their rasters to the full layout. Text-based parsers
+        # use PDF coordinates, but PDFium renders only the visible CropBox.
+        full_page = (0, 0, *dimensions)
+        mx0, my0, mx1, my1 = page.mediabox
+        cx0, cy0, cx1, cy1 = page.cropbox
+        crop = (max(mx0, cx0), max(my0, cy0), min(mx1, cx1), min(my1, cy1))
+        visible = transform_bbox(page.ctm, crop)
+        image = raster if crop == page.mediabox else None
+        if image is None and cached and crop == page.mediabox:
+            image = undo_rotation(cv2.imread(cached), rotation)
+        for table in tables:
+            if raster is not None and table.flavor in ("lattice", "machine_learning"):
+                table._set_background_colors(raster, full_page)
+                continue
+            if image is None:
+                bgr = PdfiumBackend().to_array(
+                    str(self.filepath),
+                    resolution=144,
+                    page=page.page_idx + 1,
+                    password=self.password,
+                )
+                image = undo_rotation(bgr, rotation)
+            table._set_background_colors(image, visible)
