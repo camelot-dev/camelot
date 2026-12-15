@@ -1009,7 +1009,7 @@ class Table:
         kw = {"orient": "records"}
         kw.update(kwargs)
         json_string = self.df.to_json(**kw)
-        with open(path, mode) as f:
+        with open(path, mode, encoding="utf-8") as f:
             f.write(json_string)
 
     def to_excel(self, path, **kwargs):
@@ -1038,7 +1038,7 @@ class Table:
         # NB: no "encoding" key — pandas >= 2 removed it from to_excel and
         # passing it raises TypeError.
         kw = {"index": False, "header": False}
-        sheet_name = f"page-{self.page}-table-{self.order}"
+        sheet_name = kwargs.pop("sheet_name", f"page-{self.page}-table-{self.order}")
         kw.update(kwargs)
         # Context-manage the writer: a bare ExcelWriter that is never closed
         # leaves the workbook unflushed (empty file) on pandas >= 2.
@@ -1137,6 +1137,9 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
 
     for nxt in run[1:]:
         nxt_copy = copy.deepcopy(nxt)
+        drop_header = drop_repeated_header and not nxt_copy.df.empty
+        out_dfs.append(nxt_copy.df.iloc[1:] if drop_header else nxt_copy.df)
+
         # Shift the upcoming table's geometry so its top sits at the
         # current bottom of `out`. PDF coords: y0 = bottom, y1 = top
         # within each table (rows are stored as (top_y, bottom_y) tuples
@@ -1150,7 +1153,15 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
         # bbox means there's no meaningful page geometry to stitch.
         if out._bbox is not None and nxt_copy._bbox is not None:
             out_bottom = out._bbox[1]
-            nxt_top = nxt_copy._bbox[3]
+            if drop_header:
+                nxt_copy.rows = nxt_copy.rows[1:]
+                nxt_copy.cells = nxt_copy.cells[1:]
+                if not nxt_copy.rows:
+                    continue
+                # Join at the first retained row, leaving no header-sized gap.
+                nxt_top = nxt_copy.rows[0][0]
+            else:
+                nxt_top = nxt_copy._bbox[3]
             dy = out_bottom - nxt_top
             nxt_copy.rows = [(r0 + dy, r1 + dy) for (r0, r1) in nxt_copy.rows]
             for row in nxt_copy.cells:
@@ -1179,11 +1190,11 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
                 out._bbox[3],  # original top
             )
 
-        nxt_df = nxt_copy.df
-        if drop_repeated_header and not nxt_df.empty:
-            nxt_df = nxt_df.iloc[1:].reset_index(drop=True)
-        out_dfs.append(nxt_df)
-
+    # The first table may already have built its row lookup during parsing.
+    # Rebuild lazily against the stitched rows on the next lookup.
+    out._rows_np_cache = None
+    out._neg_y_tops_list = None
+    out._rows_disjoint = False
     out.df = pd.concat(out_dfs, ignore_index=True)
     # `shape` is a plain attribute the parsers set from df; keep it in step
     # so repr() and TableList.filter(min_rows=...) see the stacked size.
@@ -1264,9 +1275,6 @@ class TableList:
 
     def __iter__(self) -> Iterator[Table]:  # noqa D105
         return iter(self._tables)
-
-    def __next__(self) -> Table:  # noqa D105
-        return next(self)
 
     @staticmethod
     def _format_func(table, f):
@@ -1466,11 +1474,18 @@ class TableList:
             Whether or not to add files to a ZIP archive.
 
         """
-        dirname = os.path.dirname(path)
+        if compress:
+            with tempfile.TemporaryDirectory() as dirname:
+                self._export_to_dir(path, f, dirname, compress=True)
+        else:
+            self._export_to_dir(path, f, os.path.dirname(path), compress=False)
+
+    def _export_to_dir(
+        self, path: str, f: object, dirname: str, *, compress: bool
+    ) -> None:
+        """Write tables into the output directory or a ZIP staging directory."""
         basename = os.path.basename(path)
         root, ext = os.path.splitext(basename)
-        if compress:
-            dirname = tempfile.mkdtemp()
 
         kwargs: _Kw = {"path": path, "dirname": dirname, "root": root, "ext": ext}
 
@@ -1497,3 +1512,8 @@ class TableList:
                 table.to_sqlite(filepath)
             if compress:
                 self._compress_dir([basename], **kwargs)
+        else:
+            raise ValueError(
+                f"Unknown export format {f!r}: use csv, excel, html, json, "
+                "markdown or sqlite"
+            )

@@ -468,6 +468,14 @@ def _parse_auto(
             stacklevel=3,
         )
 
+        # Each page's overrides belong to the flavor detected for that page,
+        # so they are checked against it one page at a time. Validating the
+        # whole mapping once per group would check every override against
+        # both flavors and reject a kwarg that only one of them takes.
+        for pg, fl in page_flavor.items():
+            if pg in per_page_norm:
+                _validate_per_page({pg: per_page_norm[pg]}, fl)
+
         collected = []
         for fl in ("lattice", "network"):
             group_pages = sorted(pg for pg, f in page_flavor.items() if f == fl)
@@ -478,7 +486,6 @@ def _parse_auto(
                 # Use the combined raster+vector engine — the strongest
                 # lattice detector — for the ruled pages auto routes here.
                 group_kwargs.setdefault("engine", "combined")
-            _validate_per_page(per_page_norm, fl)
             collected.extend(
                 handler.parse(
                     flavor=fl,

@@ -71,3 +71,43 @@ def test_per_page_non_dict_value_rejected(foo_pdf):
 def test_per_page_non_int_key_rejected(foo_pdf):
     with pytest.raises(ValueError, match="per_page keys must be page numbers"):
         camelot.read_pdf(foo_pdf, per_page={"abc": {}})
+
+
+# A document whose first page is ruled and whose second is not, so
+# flavor="auto" routes page 1 to lattice and page 2 to network.
+_MIXED_FLAVOR_PDF = "lattice_one_row_next_page.pdf"
+
+
+def test_per_page_kwarg_checked_against_the_page_s_own_flavor(testdir):
+    """An override is valid if the flavor detected for *its* page takes it.
+
+    column_tol belongs to network, line_scale to lattice. Each is set on the
+    page auto routes to that parser, so neither should be rejected because
+    the other page went elsewhere.
+    """
+    filename = os.path.join(testdir, _MIXED_FLAVOR_PDF)
+
+    network_page = camelot.read_pdf(
+        filename, flavor="auto", pages="1-2", per_page={2: {"column_tol": 5}}
+    )
+    lattice_page = camelot.read_pdf(
+        filename, flavor="auto", pages="1-2", per_page={1: {"line_scale": 40}}
+    )
+
+    assert len(network_page) >= 1
+    assert len(lattice_page) >= 1
+
+
+@pytest.mark.parametrize(
+    ("per_page", "message"),
+    [
+        ({1: {"column_tol": 5}}, "column_tol cannot be used with flavor='lattice'"),
+        ({2: {"line_scale": 40}}, "line_scale cannot be used with flavor='network'"),
+    ],
+)
+def test_per_page_kwarg_for_the_wrong_flavor_still_rejected(testdir, per_page, message):
+    """The same two kwargs on the other page are still errors."""
+    filename = os.path.join(testdir, _MIXED_FLAVOR_PDF)
+
+    with pytest.raises(ValueError, match=message):
+        camelot.read_pdf(filename, flavor="auto", pages="1-2", per_page=per_page)
