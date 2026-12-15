@@ -55,10 +55,11 @@ plot = [
 # the other flavors never load torch.
 ml = [
     "torch>=2.0",
-    # <5: transformers v5 strict-validates configs and rejects the TATR
-    # checkpoints (published for v4, e.g. `dilation: None`). The whole TATR
-    # ecosystem pins to v4; revisit when the checkpoints are v5-clean.
-    "transformers>=4.40,<6",
+    # transformers 5.4-5.23 strict-validate configs and reject the TATR
+    # checkpoints (published for v4 with `dilation: null`); fixed upstream in
+    # 5.24 (huggingface/transformers#50934). From 5.24 the processor's `size`
+    # is a SizeDict, which MachineLearning._normalize_processor_size handles.
+    "transformers>=4.40,<6,!=5.4.*,!=5.5.*,!=5.6.*,!=5.7.*,!=5.8.*,!=5.9.*,!=5.10.*,!=5.11.*,!=5.12.*,!=5.13.*,!=5.14.*,!=5.15.*,!=5.16.*,!=5.17.*,!=5.18.*,!=5.19.*,!=5.20.*,!=5.21.*,!=5.22.*,!=5.23.*",
     "timm>=0.9",
     "pillow>=10.4.0",
 ]
