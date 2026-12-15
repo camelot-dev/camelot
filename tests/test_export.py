@@ -119,3 +119,16 @@ def test_export_unknown_format(tmp_path, fmt):
     with pytest.raises(ValueError, match="Unknown export format"):
         tables.export(str(tmp_path / "out.xlsx"), f=fmt)
     assert not list(tmp_path.iterdir())
+
+
+def test_to_json_writes_utf8(tmp_path, monkeypatch):
+    # With force_ascii=False the text is written as is, so the encoding must not
+    # depend on the locale, such as cp1252 on Windows.
+    def locale_open(file, mode="r", **kwargs):
+        kwargs.setdefault("encoding", "cp1252")
+        return open(file, mode, **kwargs)
+
+    monkeypatch.setattr("camelot.core.open", locale_open, raising=False)
+    out = tmp_path / "out.json"
+    _table([["नाम", "表"]]).to_json(str(out), force_ascii=False)
+    assert out.read_text(encoding="utf-8") == '[{"0":"नाम","1":"表"}]'
