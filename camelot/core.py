@@ -967,7 +967,7 @@ class Table:
         kw = {"orient": "records"}
         kw.update(kwargs)
         json_string = self.df.to_json(**kw)
-        with open(path, mode) as f:
+        with open(path, mode, encoding="utf-8") as f:
             f.write(json_string)
 
     def to_excel(self, path, **kwargs):
