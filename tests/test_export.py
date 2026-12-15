@@ -108,6 +108,18 @@ def test_table_to_excel_roundtrip(tmp_path):
     assert back.iloc[0, 1] == "y"
 
 
+def test_table_to_excel_custom_sheet_names(tmp_path):
+    # Two source PDFs can have the same page and table numbers.
+    out = tmp_path / "tables.xlsx"
+    _table([["first", "row"]]).to_excel(out, sheet_name="January")
+    _table([["second", "row"]]).to_excel(out, mode="a", sheet_name="February")
+
+    sheets = pd.read_excel(out, sheet_name=None, header=None)
+    assert list(sheets) == ["January", "February"]
+    assert sheets["January"].values.tolist() == [["first", "row"]]
+    assert sheets["February"].values.tolist() == [["second", "row"]]
+
+
 def test_table_to_excel_append_with_xlsxwriter_default(tmp_path):
     out = tmp_path / "tables.xlsx"
     _table([["first", "row"]], page=1).to_excel(str(out))
