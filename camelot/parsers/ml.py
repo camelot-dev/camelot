@@ -31,6 +31,8 @@ from __future__ import annotations
 import warnings
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import fields
+from dataclasses import is_dataclass
 
 from ..backends import ImageConversionBackend
 from ..utils import bbox_from_str
@@ -477,11 +479,27 @@ class MachineLearning(BaseParser):
         longest-edge cap exactly — the scale that makes the shortest edge that
         big would push the longest past the cap, so it falls back to capping
         the longest edge, aspect ratio preserved. No-op for valid configs.
+
+        transformers >= 5.24 keeps ``size`` as a ``SizeDict`` (a dataclass
+        whose unset edges are ``None``) instead of a plain dict, so both forms
+        are read, and the result is written back in the form it came in.
         """
         size = getattr(processor, "size", None)
-        if isinstance(size, dict) and set(size) == {"longest_edge"}:
-            edge = size["longest_edge"]
-            processor.size = {"shortest_edge": edge, "longest_edge": edge}
+        if isinstance(size, dict):
+            given = {k: v for k, v in size.items() if v is not None}
+        elif is_dataclass(size) and not isinstance(size, type):
+            given = {
+                f.name: getattr(size, f.name)
+                for f in fields(size)
+                if getattr(size, f.name) is not None
+            }
+        else:
+            return
+        if set(given) != {"longest_edge"}:
+            return
+        edge = given["longest_edge"]
+        both = {"shortest_edge": edge, "longest_edge": edge}
+        processor.size = both if isinstance(size, dict) else type(size)(**both)
 
     # ------------------------------------------------------------------ #
     # Text source seam — born-digital today, OCR-pluggable later

@@ -7,7 +7,9 @@ raised when torch/transformers are missing. Live model inference is validated
 separately once the [ml] extra is installed.
 """
 
+import copy
 import importlib.util
+from dataclasses import dataclass
 
 import pytest
 
@@ -152,6 +154,65 @@ def test_ml_read_pdf_surfaces_install_hint(foo_pdf):
 
     with pytest.raises(ImportError, match=r"camelot-py\[ml\]"):
         camelot.read_pdf(foo_pdf, flavor="ml")
+
+
+# --------------------------------------------------------------------------- #
+# processor size normalisation (torch-free)
+# --------------------------------------------------------------------------- #
+@dataclass
+class _SizeDict:
+    """Stand-in for transformers' ``SizeDict`` (>= 5.24): unset edges are None."""
+
+    height: int | None = None
+    width: int | None = None
+    longest_edge: int | None = None
+    shortest_edge: int | None = None
+
+
+class _Processor:
+    def __init__(self, size):
+        self.size = size
+
+
+def test_normalize_processor_size_longest_edge_only_dict():
+    proc = _Processor({"longest_edge": 800})
+    MachineLearning._normalize_processor_size(proc)
+    assert proc.size == {"shortest_edge": 800, "longest_edge": 800}
+
+
+def test_normalize_processor_size_longest_edge_only_sizedict():
+    proc = _Processor(_SizeDict(longest_edge=800))
+    MachineLearning._normalize_processor_size(proc)
+    assert proc.size == _SizeDict(shortest_edge=800, longest_edge=800)
+
+
+@pytest.mark.parametrize(
+    "size",
+    [
+        {"shortest_edge": 800, "longest_edge": 1333},
+        {"height": 800, "width": 800},
+        _SizeDict(shortest_edge=800, longest_edge=1333),
+        _SizeDict(height=800, width=800),
+        None,
+    ],
+)
+def test_normalize_processor_size_leaves_valid_configs(size):
+    expected = copy.deepcopy(size)
+    proc = _Processor(size)
+    MachineLearning._normalize_processor_size(proc)
+    assert proc.size == expected
+
+
+def test_normalize_processor_size_real_sizedict():
+    """The same fix on transformers' own SizeDict, when transformers has one."""
+    utils = pytest.importorskip("transformers.image_processing_utils")
+    size_dict = getattr(utils, "SizeDict", None)
+    if size_dict is None:
+        pytest.skip("this transformers keeps size as a plain dict")
+    proc = _Processor(size_dict(longest_edge=800))
+    MachineLearning._normalize_processor_size(proc)
+    assert proc.size.shortest_edge == 800
+    assert proc.size.longest_edge == 800
 
 
 # --------------------------------------------------------------------------- #
