@@ -1110,6 +1110,27 @@ class Table:
         conn.close()
 
 
+def _stack_background_colors(
+    run: list[Table], out_dfs: list[pd.DataFrame]
+) -> pd.DataFrame | None:
+    """Stack the background colors of a run like its text frames.
+
+    Apply the same repeated-header decision to colors as to the text: each
+    table keeps as many trailing color rows as its frame kept text rows.
+    """
+    if all(t.background_colors is None for t in run):
+        return None
+    return pd.concat(
+        [
+            t.background_colors.tail(len(df))
+            if t.background_colors is not None
+            else pd.DataFrame(index=df.index, columns=df.columns, dtype=object)
+            for t, df in zip(run, out_dfs, strict=True)
+        ],
+        ignore_index=True,
+    )
+
+
 def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
     """Vertically concatenate a run of contiguous Tables (#628 POC).
 
@@ -1200,17 +1221,7 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
     # so repr() and TableList.filter(min_rows=...) see the stacked size.
     out.shape = out.df.shape
 
-    # Apply the same repeated-header decision to colors as to the text.
-    if any(t.background_colors is not None for t in run):
-        out.background_colors = pd.concat(
-            [
-                t.background_colors.tail(len(df))
-                if t.background_colors is not None
-                else pd.DataFrame(index=df.index, columns=df.columns, dtype=object)
-                for t, df in zip(run, out_dfs, strict=True)
-            ],
-            ignore_index=True,
-        )
+    out.background_colors = _stack_background_colors(run, out_dfs)
 
     # Average per-table quality metrics across the run. `confidence` is a
     # read-only @property derived from accuracy + whitespace (#659/#739),
