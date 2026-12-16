@@ -1505,24 +1505,28 @@ class TableList:
             if compress:
                 self._compress_dir(filenames, **kwargs)
         elif f == "excel":
-            filepath = os.path.join(dirname, basename)
-            writer = pd.ExcelWriter(filepath)
-            for table in self._tables:
-                sheet_name = f"page-{table.page}-table-{table.order}"
-                # Same defaults as Table.to_excel (#634): don't write
-                # pandas' positional row index and column header.
-                table.df.to_excel(
-                    writer, sheet_name=sheet_name, index=False, header=False
-                )
-            writer.close()
+            # A workbook needs a sheet, so with no tables there is no file,
+            # as with the other formats.
+            filenames = [basename] if self._tables else []
+            if self._tables:
+                filepath = os.path.join(dirname, basename)
+                writer = pd.ExcelWriter(filepath)
+                for table in self._tables:
+                    sheet_name = f"page-{table.page}-table-{table.order}"
+                    # Same defaults as Table.to_excel (#634): don't write
+                    # pandas' positional row index and column header.
+                    table.df.to_excel(
+                        writer, sheet_name=sheet_name, index=False, header=False
+                    )
+                writer.close()
             if compress:
-                self._compress_dir([basename], **kwargs)
+                self._compress_dir(filenames, **kwargs)
         elif f == "sqlite":
             filepath = os.path.join(dirname, basename)
             for table in self._tables:
                 table.to_sqlite(filepath)
             if compress:
-                self._compress_dir([basename], **kwargs)
+                self._compress_dir([basename] if self._tables else [], **kwargs)
         else:
             raise ValueError(
                 f"Unknown export format {f!r}: use csv, excel, html, json, "
