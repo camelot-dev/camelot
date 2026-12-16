@@ -1659,8 +1659,11 @@ def calculate_assignment_error(t, table, r_idx, c_idx):
     Returns
     -------
     float
-        The calculated assignment error.
+        The calculated assignment error in ``[0.0, 1.0]``.
     """
+    if r_idx < 0 or c_idx < 0:
+        return 1.0
+
     y0_offset, y1_offset, x0_offset, x1_offset = [0] * 4
     if t.y0 > table.rows[r_idx][0]:
         y0_offset = abs(t.y0 - table.rows[r_idx][0])
@@ -1676,7 +1679,7 @@ def calculate_assignment_error(t, table, r_idx, c_idx):
 
     charea = x * y
     error = ((x * (y0_offset + y1_offset)) + (y * (x0_offset + x1_offset))) / charea
-    return error
+    return min(error, 1.0)
 
 
 def compute_accuracy(error_weights):
@@ -1699,16 +1702,17 @@ def compute_accuracy(error_weights):
     """
     score_val = 100
     try:
-        score = 0
+        score = 0.0
         if sum([ew[0] for ew in error_weights]) != score_val:
             raise ValueError("Sum of weights should be equal to 100.")
         for ew in error_weights:
             weight = ew[0] / len(ew[1])
             for error_percentage in ew[1]:
-                score += weight * (1 - error_percentage)
+                clamped_error = min(max(error_percentage, 0.0), 1.0)
+                score += weight * (1 - clamped_error)
     except ZeroDivisionError:
-        score = 0
-    return score
+        score = 0.0
+    return min(max(score, 0.0), float(score_val))
 
 
 def compute_whitespace(d: list[list[str]]) -> float:
