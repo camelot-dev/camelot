@@ -638,10 +638,15 @@ class MachineLearning(BaseParser):
         (then those PDF boxes are mapped straight to image space).
         """
         if self.table_areas is not None:
-            return [
-                scale_pdf(bbox_from_str(area), self._image_scalers)
-                for area in self.table_areas
-            ]
+            regions = []
+            for area in self.table_areas:
+                # bbox_from_str gives (left, bottom, right, top); scale_pdf wants
+                # the top-left and bottom-right corners, as Lattice passes them.
+                left, bottom, right, top = bbox_from_str(area)
+                regions.append(
+                    scale_pdf((left, top, right, bottom), self._image_scalers)
+                )
+            return regions
         objects = self._infer(
             self._image_rgb,
             self._models.det_processor,

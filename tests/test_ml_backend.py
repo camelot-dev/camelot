@@ -107,6 +107,17 @@ def test_grid_to_pdf_cols_rows_flips_y_and_orders():
 
 
 # --------------------------------------------------------------------------- #
+# table_areas -> image regions
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("area", ["100,700,300,500", "100,500,300,700"])
+def test_table_areas_map_to_image_top_left_and_bottom_right(area):
+    """A table area maps to (left, top, right, bottom) in image pixels, the box a crop needs."""
+    parser = MachineLearning(table_areas=[area])
+    parser._image_scalers = (2.0, 2.0, 800.0)  # 2 px per point, 800 pt page
+    assert parser._detect_table_regions() == [(200, 200, 600, 600)]
+
+
+# --------------------------------------------------------------------------- #
 # apply_spans
 # --------------------------------------------------------------------------- #
 def test_apply_spans_opens_interior_edges():
