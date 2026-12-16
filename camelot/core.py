@@ -1157,7 +1157,9 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
     out_dfs = [out.df]
 
     for nxt in run[1:]:
-        nxt_copy = copy.deepcopy(nxt)
+        # Only the first table contributes page metadata. Don't duplicate a
+        # continuation's cached page image or parse details just to discard them.
+        nxt_copy = copy.copy(nxt)
         drop_header = drop_repeated_header and not nxt_copy.df.empty
         out_dfs.append(nxt_copy.df.iloc[1:] if drop_header else nxt_copy.df)
 
@@ -1185,6 +1187,8 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
                 nxt_top = nxt_copy._bbox[3]
             dy = out_bottom - nxt_top
             nxt_copy.rows = [(r0 + dy, r1 + dy) for (r0, r1) in nxt_copy.rows]
+            # Rows and bbox are replaced, but the retained cells shift in place.
+            nxt_copy.cells = copy.deepcopy(nxt_copy.cells)
             for row in nxt_copy.cells:
                 for cell in row:
                     cell.y1 += dy
