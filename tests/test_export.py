@@ -162,3 +162,17 @@ def test_to_json_writes_utf8(tmp_path, monkeypatch):
     out = tmp_path / "out.json"
     _table([["नाम", "表"]]).to_json(str(out), force_ascii=False)
     assert out.read_text(encoding="utf-8") == '[{"0":"नाम","1":"表"}]'
+
+
+@pytest.mark.parametrize("fmt", ["csv", "excel", "html", "json", "markdown", "sqlite"])
+@pytest.mark.parametrize("compress", [False, True])
+def test_export_no_tables(tmp_path, fmt, compress):
+    """Exporting an empty TableList writes no table file, whatever the format."""
+    TableList([]).export(str(tmp_path / "out.dat"), f=fmt, compress=compress)
+    names = sorted(p.name for p in tmp_path.iterdir())
+    if compress:
+        assert names == ["out.zip"]
+        with zipfile.ZipFile(tmp_path / "out.zip") as z:
+            assert z.namelist() == []
+    else:
+        assert names == []
