@@ -174,6 +174,9 @@ dev = [
 ghostscript = [
     { name = "ghostscript" },
 ]
+lynxtsr = [
+    { name = "lynxtsr", extra = ["cpu"] },
+]
 ml = [
     { name = "pillow" },
     { name = "timm" },
@@ -193,6 +196,7 @@ requires-dist = [
     { name = "click", specifier = ">=8.0.1" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'", specifier = ">=6.2" },
     { name = "ghostscript", marker = "extra == 'ghostscript'", specifier = ">=0.7" },
+    { name = "lynxtsr", extras = ["cpu"], marker = "extra == 'lynxtsr'", specifier = ">=0.2" },
     { name = "matplotlib", marker = "python_full_version >= '3.12' and extra == 'plot'", specifier = ">=3.8.0" },
     { name = "matplotlib", marker = "python_full_version < '3.12' and extra == 'plot'", specifier = ">=3.7.5" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=0.930" },
@@ -228,7 +232,7 @@ requires-dist = [
     { name = "typing-extensions", marker = "python_full_version < '3.11'", specifier = ">=4.12.2" },
     { name = "xdoctest", extras = ["colors"], marker = "extra == 'dev'", specifier = ">=0.15.10" },
 ]
-provides-extras = ["plot", "ml", "ocr", "ghostscript", "dev"]
+provides-extras = ["plot", "ml", "ocr", "lynxtsr", "ghostscript", "dev"]
 
 [[package]]
 name = "certifi"
@@ -1265,6 +1269,24 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/d6/49/3732b0e8424ae35ad5c3166d9dd5bcdae43ce98775e0867a716ff5868064/librt-0.7.4-cp314-cp314t-win32.whl", hash = "sha256:8a461f6456981d8c8e971ff5a55f2e34f4e60871e665d2f5fde23ee74dea4eeb", size = 40276, upload-time = "2025-12-15T16:52:27.54Z" },
     { url = "https://files.pythonhosted.org/packages/35/d6/d8823e01bd069934525fddb343189c008b39828a429b473fb20d67d5cd36/librt-0.7.4-cp314-cp314t-win_amd64.whl", hash = "sha256:721a7b125a817d60bf4924e1eec2a7867bfcf64cfc333045de1df7a0629e4481", size = 46772, upload-time = "2025-12-15T16:52:28.653Z" },
     { url = "https://files.pythonhosted.org/packages/36/e9/a0aa60f5322814dd084a89614e9e31139702e342f8459ad8af1984a18168/librt-0.7.4-cp314-cp314t-win_arm64.whl", hash = "sha256:76b2ba71265c0102d11458879b4d53ccd0b32b0164d14deb8d2b598a018e502f", size = 39724, upload-time = "2025-12-15T16:52:29.836Z" },
+]
+
+[[package]]
+name = "lynxtsr"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "huggingface-hub" },
+    { name = "numpy" },
+    { name = "opencv-python-headless" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/66/16/ed94721c364dbac8e063972f2f8bbbe6f482f99f5287b4ec733ad2283958/lynxtsr-0.2.0-py3-none-any.whl", hash = "sha256:2d92dcfa9a426c1c5005f3c5c96de01ef922f716515a21c9e89831dfd930145b", size = 44147, upload-time = "2026-12-08T13:40:40.867Z" },
+]
+
+[package.optional-dependencies]
+cpu = [
+    { name = "onnxruntime" },
 ]
 
 [[package]]

@@ -7,18 +7,25 @@ raised when torch/transformers are missing. Live model inference is validated
 separately once the [ml] extra is installed.
 """
 
+import builtins
 import copy
 import importlib.util
+import sys
+import types
 from dataclasses import dataclass
 
 import pytest
+from pandas.testing import assert_frame_equal
+from PIL import Image
 
+import camelot.parsers.ml as ml
 from camelot.core import Table
 from camelot.parsers.ml import DetectedObject
 from camelot.parsers.ml import MachineLearning
 from camelot.parsers.ml import _OCRWord
 from camelot.parsers.ml import apply_spans
 from camelot.parsers.ml import grid_to_pdf_cols_rows
+from camelot.parsers.ml import lynxtsr_to_grid
 from camelot.parsers.ml import objects_to_grid
 
 _HAS_TORCH = importlib.util.find_spec("torch") is not None
@@ -271,3 +278,136 @@ def test_ml_ocr_requires_engine_when_missing():
     parser = MachineLearning(ocr=True)
     with pytest.raises(ImportError, match=r"camelot-py\[ocr\]"):
         parser._get_ocr_engine()
+
+
+# --------------------------------------------------------------------------- #
+# LynxTSR structure model (torch-free; a stand-in lynxtsr module)
+# --------------------------------------------------------------------------- #
+@dataclass
+class _Cell:
+    row: int
+    col: int
+    row_span: int = 1
+    col_span: int = 1
+
+
+def test_lynxtsr_to_grid_bounds_and_spans():
+    cells = [
+        _Cell(0, 0, col_span=2),
+        _Cell(0, 2),
+        _Cell(1, 0, row_span=2),
+        _Cell(1, 1),
+        _Cell(1, 2),
+        _Cell(2, 1),
+        _Cell(2, 2),
+    ]
+    grid = lynxtsr_to_grid([0, 10, 20, 30], [0, 5, 15, 30], cells)
+    assert grid.col_bounds == [(0.0, 5.0), (5.0, 15.0), (15.0, 30.0)]
+    assert grid.row_bounds == [(0.0, 10.0), (10.0, 20.0), (20.0, 30.0)]
+    # Inclusive (r0, c0, r1, c1), only for cells covering more than one place.
+    assert grid.spans == [(0, 0, 0, 1), (1, 0, 2, 0)]
+
+
+def test_lynxtsr_to_grid_adds_the_crop_offset():
+    grid = lynxtsr_to_grid([0, 10], [0, 5], [_Cell(0, 0)], offset=(100, 50))
+    assert grid.col_bounds == [(100.0, 105.0)]
+    assert grid.row_bounds == [(50.0, 60.0)]
+    assert grid.spans == []
+
+
+def test_lynxtsr_to_grid_empty_without_rows_or_cols():
+    assert lynxtsr_to_grid([0], [0, 5], []).col_bounds == []
+    assert lynxtsr_to_grid([0, 10], [], []).row_bounds == []
+
+
+class _FakeTableReader:
+    """Stands in for ``lynxtsr.TableReader``: records its device and inputs."""
+
+    def __init__(self, device="auto"):
+        self.device = device
+        self.sizes = []
+
+    def read(self, image):
+        self.sizes.append(image.size)
+        return types.SimpleNamespace(
+            row_edges=[0.0, 40.0, 80.0],
+            col_edges=[0.0, 60.0, 120.0],
+            cells=[_Cell(0, 0, col_span=2), _Cell(1, 0), _Cell(1, 1)],
+        )
+
+
+@pytest.fixture
+def fake_lynxtsr(monkeypatch):
+    """A stand-in ``lynxtsr`` module, and an empty reader cache."""
+    module = types.ModuleType("lynxtsr")
+    module.TableReader = _FakeTableReader
+    monkeypatch.setitem(sys.modules, "lynxtsr", module)
+    monkeypatch.setattr(ml, "_LYNXTSR_READERS", {})
+    return module
+
+
+def test_ml_lynxtsr_with_table_areas_needs_no_torch(fake_lynxtsr, monkeypatch):
+    real_import = builtins.__import__
+
+    def no_torch(name, *args, **kwargs):
+        if name.split(".")[0] in ("torch", "transformers"):
+            raise ImportError(f"{name} must not be imported")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_torch)
+    parser = MachineLearning(structure_model="lynxtsr", table_areas=["0,100,100,0"])
+    models = parser._load_models()
+    assert models.torch is None
+    assert models.det_model is None
+    assert models.str_model is None
+    assert isinstance(parser._load_lynxtsr(), _FakeTableReader)
+
+
+@pytest.mark.parametrize(
+    ("device", "expected"), [("cpu", "cpu"), ("cuda", "auto"), ("cuda:0", "auto")]
+)
+def test_ml_lynxtsr_device(fake_lynxtsr, device, expected):
+    parser = MachineLearning(structure_model="lynxtsr", device=device)
+    assert parser._load_lynxtsr().device == expected
+
+
+def test_ml_lynxtsr_reader_is_reused(fake_lynxtsr):
+    first = MachineLearning(structure_model="lynxtsr")._load_lynxtsr()
+    second = MachineLearning(structure_model="lynxtsr")._load_lynxtsr()
+    assert first is second
+
+
+def test_ml_lynxtsr_missing_raises_helpful_error(monkeypatch):
+    monkeypatch.setitem(sys.modules, "lynxtsr", None)  # importing it now fails
+    monkeypatch.setattr(ml, "_LYNXTSR_READERS", {})
+    parser = MachineLearning(structure_model="lynxtsr", table_areas=["0,100,100,0"])
+    with pytest.raises(ImportError, match=r"camelot-py\[lynxtsr\]"):
+        parser._load_models()
+
+
+def test_ml_lynxtsr_reads_the_padded_crop(fake_lynxtsr):
+    """LynxTSR reads the same padded crop as TATR; edges map back to the page."""
+    parser = MachineLearning(structure_model="lynxtsr", crop_padding=10)
+    parser._image_rgb = Image.new("RGB", (200, 100), "white")
+    grid = parser._read_structure_lynxtsr((50, 20, 150, 80))
+    # The crop is (40, 10)-(160, 90): 120 x 80 pixels.
+    assert parser._load_lynxtsr().sizes == [(120, 80)]
+    assert grid.col_bounds == [(40.0, 100.0), (100.0, 160.0)]
+    assert grid.row_bounds == [(10.0, 50.0), (50.0, 90.0)]
+    assert grid.spans == [(0, 0, 0, 1)]
+
+
+@pytest.mark.skipif(
+    importlib.util.find_spec("lynxtsr") is None,
+    reason="needs the [lynxtsr] extra (downloads LynxTSR's weights)",
+)
+def test_ml_lynxtsr_reads_foo_pdf_like_lattice(foo_pdf):
+    """End to end: LynxTSR reads foo.pdf's ruled table cell for cell as Lattice."""
+    import camelot
+
+    area = "120.24,234.41,492.0,116.84"  # foo.pdf's table, as Lattice finds it
+    lattice = camelot.read_pdf(foo_pdf, flavor="lattice", table_areas=[area])
+    lynxtsr = camelot.read_pdf(
+        foo_pdf, flavor="ml", structure_model="lynxtsr", table_areas=[area]
+    )
+    assert_frame_equal(lynxtsr[0].df, lattice[0].df)
