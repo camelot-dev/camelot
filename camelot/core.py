@@ -522,6 +522,10 @@ class Table:
 
     Attributes
     ----------
+    cells : list
+        List of lists of :class:`camelot.core.Cell` objects, one list per
+        row from top to bottom, each with the cells of that row from left
+        to right (``cells[row][column]``).
     df : :class:`pandas.DataFrame`
     background_colors : :class:`pandas.DataFrame` or None
         Estimated cell backgrounds as RGB hex strings, aligned with ``df``.
