@@ -15,10 +15,14 @@ from playa.miner import LTChar
 from playa.miner import LTTextBoxHorizontal
 
 import camelot
+from camelot.core import Table
 from camelot.utils import bbox_from_str
 from camelot.utils import bbox_intersection_area
+from camelot.utils import calculate_assignment_error
+from camelot.utils import compute_accuracy
 from camelot.utils import download_url
 from camelot.utils import flag_font_size
+from camelot.utils import get_table_index
 from camelot.utils import image_bbox_to_pdf
 from tests.doubles import TextlineStub
 
@@ -392,3 +396,38 @@ def test_download_url_rejects_a_coding_it_did_not_ask_for():
     with _serve_once(b"not really compressed", {"Content-Encoding": "br"}) as url:
         with pytest.raises(NotImplementedError, match="Content-Encoding"):
             download_url(url)
+
+
+def test_calculate_assignment_error_caps_unmatched_and_overflowing_text():
+    """Assignment error must stay in [0.0, 1.0], including for c_idx == -1 (#44)."""
+    table = Table(cols=[(100.0, 200.0), (200.0, 300.0)], rows=[(100.0, 80.0)])
+
+    # Textline completely left of every column gets c_idx == -1 in get_table_index.
+    # Previously c_idx == -1 indexed table.cols[-1], yielding error=19.0 and
+    # driving table.accuracy negative.
+    outside = TextlineStub(10.0, 85.0, 20.0, 95.0, "outside")
+    with pytest.warns(UserWarning, match="does not lie in column range"):
+        _, err = get_table_index(table, outside, "horizontal")
+    assert err == 1.0
+    assert calculate_assignment_error(outside, table, 0, -1) == 1.0
+    assert calculate_assignment_error(outside, table, -1, 0) == 1.0
+
+    # A zero-width textline placed outside a valid cell still caps at 1.0.
+    zero_width_outside = TextlineStub(50.0, 85.0, 50.0, 95.0, "z")
+    assert calculate_assignment_error(zero_width_outside, table, 0, 0) == 1.0
+
+    # Textline inside the assigned cell keeps zero error.
+    inside = TextlineStub(110.0, 85.0, 150.0, 95.0, "ok")
+    assert calculate_assignment_error(inside, table, 0, 0) == 0.0
+
+
+def test_compute_accuracy_stays_within_0_to_100():
+    """compute_accuracy must stay in [0.0, 100.0] even with out-of-range errors (#44)."""
+    assert compute_accuracy([[100, [19.0]]]) == 0.0
+    assert compute_accuracy([[100, [0.0, 0.0, 0.0, 19.0]]]) == pytest.approx(75.0)
+    assert compute_accuracy([[100, [-0.5]]]) == 100.0
+    # Guard against floating-point accumulation exceeding 100.0 (e.g. 67*3 cells).
+    assert compute_accuracy([[100, [0.0] * 201]]) <= 100.0
+    assert compute_accuracy([[100, []]]) == 0
+    with pytest.raises(ValueError, match="Sum of weights should be equal to 100"):
+        compute_accuracy([[50, [0.0]]])
