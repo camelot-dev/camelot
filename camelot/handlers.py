@@ -147,7 +147,7 @@ class PDFHandler:
         spilled to a temporary file once and cleaned up when the handler
         is closed; this keeps the rest of the pipeline (in particular
         the Lattice OpenCV image-conversion backend) unchanged.
-    pages : str, optional (default: '1')
+    pages : str or int, optional (default: '1')
         Comma-separated page numbers.
         Example: '1,3,4' or '1,4-end' or 'all'.
     password : str, optional (default: None)
@@ -175,6 +175,9 @@ class PDFHandler:
             self.password = ""  # noqa: S105
         else:
             self.password = password
+        if isinstance(pages, int):
+            # A single page number, as in ``pages=2``, is the same as ``"2"``.
+            pages = str(pages)
         # Defer page resolution until parse() opens the PDF, so that we don't
         # open the document twice per read_pdf call. The literal default
         # "1" doesn't need the PDF at all and is resolved eagerly.
