@@ -159,7 +159,7 @@ def read_pdf(
         a temporary file once and cleaned up on context-manager exit,
         so the Lattice OpenCV image-conversion backend keeps working
         unchanged. Originally requested in #170 / #245 / #270.
-    pages : str, optional (default: '1')
+    pages : str or int, optional (default: '1')
         Comma-separated page numbers.
         Example: '1,3,4' or '1,4-end' or 'all'.
     password : str, optional (default: None)

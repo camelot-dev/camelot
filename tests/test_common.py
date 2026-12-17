@@ -370,6 +370,21 @@ def test_read_pdf_rejects_page_zero(testdir):
         camelot.read_pdf(filename, pages="0")
 
 
+def test_read_pdf_accepts_a_page_number_as_an_int(testdir):
+    # pages=1 used to fail with "'int' object has no attribute 'split'".
+    filename = os.path.join(testdir, "foo.pdf")
+    from_int = camelot.read_pdf(filename, pages=1)
+    from_str = camelot.read_pdf(filename, pages="1")
+    assert len(from_int) == len(from_str) > 0
+    assert from_int[0].df.equals(from_str[0].df)
+
+
+def test_handler_pages_accepts_an_int(testdir):
+    filename = os.path.join(testdir, "vertical_header.pdf")
+    handler = PDFHandler(filename, pages=2)
+    assert handler.pages == [2]
+
+
 def test_handler_with_pathlib(testdir):
     filename = Path(os.path.join(testdir, "foo.pdf"))
     handler = PDFHandler(filename)
