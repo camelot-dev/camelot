@@ -17,6 +17,7 @@ from playa.miner import LTTextBoxHorizontal
 import camelot
 from camelot.utils import bbox_from_str
 from camelot.utils import bbox_intersection_area
+from camelot.utils import compute_accuracy
 from camelot.utils import download_url
 from camelot.utils import flag_font_size
 from camelot.utils import image_bbox_to_pdf
@@ -392,3 +393,19 @@ def test_download_url_rejects_a_coding_it_did_not_ask_for():
     with _serve_once(b"not really compressed", {"Content-Encoding": "br"}) as url:
         with pytest.raises(NotImplementedError, match="Content-Encoding"):
             download_url(url)
+
+
+def test_compute_accuracy_stays_within_its_documented_ceiling():
+    """A run of zero errors sums to just over 100 in floating point."""
+    assert compute_accuracy([[100, [0.0] * 6]]) == 100
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "hybrid", "network"])
+def test_parsed_accuracy_and_confidence_stay_in_range(testdir, flavor):
+    """All four flavors read this file with no assignment error at all."""
+    filename = os.path.join(testdir, "lattice_one_row_next_page.pdf")
+    tables = camelot.read_pdf(filename, flavor=flavor, pages="1")
+
+    for table in tables:
+        assert table.accuracy <= 100
+        assert table.confidence <= 1.0

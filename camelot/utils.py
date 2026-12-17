@@ -1708,7 +1708,12 @@ def compute_accuracy(error_weights):
                 score += weight * (1 - error_percentage)
     except ZeroDivisionError:
         score = 0
-    return score
+    # The weighted mean of ``1 - error`` cannot exceed 1 for non-negative
+    # errors, but accumulating ``100 / n`` n times does: six zero errors
+    # already land on 100.00000000000001. Left alone that leaks out as an
+    # accuracy above 100 and a confidence above 1, both of which the API
+    # documents as bounded.
+    return min(score, score_val)
 
 
 def compute_whitespace(d: list[list[str]]) -> float:
