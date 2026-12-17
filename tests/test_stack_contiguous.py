@@ -218,9 +218,15 @@ def test_stack_averages_quality_metrics():
 def test_stack_does_not_mutate_input_tables():
     df1 = pd.DataFrame([["1", "Alice"]])
     df2 = pd.DataFrame([["2", "Bob"]])
-    t1 = _make_table(df1)
-    t2 = _make_table(df2)
+    t1 = _make_table(df1, rows_y=(200, 100))
+    t2 = _make_table(df2, page=2, rows_y=(200, 100))
     original_t2_rows = list(t2.rows)
-    _ = TableList([t1, t2]).stack_contiguous()
+    original_corner = t2.cells[0][0].lt
+    stacked = TableList([t1, t2]).stack_contiguous()[0]
+    assert t2.cells[0][0].lt == original_corner
+    stacked.cells[-1][0].text = "edited"
+    stacked.df.iloc[-1, 0] = "edited"
+    assert t2.cells[0][0].text == ""
+    assert t2.df.iloc[0, 0] == "2"
     assert t2.rows == original_t2_rows  # input unchanged
     assert t1.df.shape == (1, 2)
