@@ -949,7 +949,9 @@ class Table:
         """
         changed = False
         for i in range(len(self.cells)):
-            for j in range(len(self.cells[i])):
+            # Column 0 has nothing to its left; ``cells[i][-1]`` would read
+            # the row's last cell instead.
+            for j in range(1, len(self.cells[i])):
                 cell = self.cells[i][j]
                 if cell.text.strip() == "" and cell.hspan and not cell.left:
                     source = self.cells[i][j - 1].text
@@ -967,7 +969,9 @@ class Table:
         whether another pass is needed.
         """
         changed = False
-        for i in range(len(self.cells)):
+        # Row 0 has nothing above it; ``cells[-1][j]`` would read the
+        # table's bottom row instead.
+        for i in range(1, len(self.cells)):
             for j in range(len(self.cells[i])):
                 cell = self.cells[i][j]
                 if cell.text.strip() == "" and cell.vspan and not cell.top:

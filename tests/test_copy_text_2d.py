@@ -87,3 +87,29 @@ def test_copy_text_none_is_noop():
     table.copy_spanning_text(copy_text=None)
     assert table.cells[0][0].text == "keep"
     assert table.cells[1][0].text == ""
+
+
+def test_copy_text_leaves_the_first_column_alone():
+    """An unruled left edge made column 0 read the row's last cell."""
+    table = _build_table()
+    for j, text in enumerate(["", "middle", "right"]):
+        table.cells[1][j]._text = text
+    # No rule on the table's left edge, so the cell reads as spanning.
+    table.cells[1][0].left = False
+
+    table.copy_spanning_text(copy_text=["h"])
+
+    assert [cell.text for cell in table.cells[1]] == ["", "middle", "right"]
+
+
+def test_copy_text_leaves_the_first_row_alone():
+    """An unruled top edge made row 0 read the table's bottom row."""
+    table = _build_table()
+    for i, text in enumerate(["", "middle", "bottom"]):
+        table.cells[i][1]._text = text
+    # No rule on the table's top edge, so the cell reads as spanning.
+    table.cells[0][1].top = False
+
+    table.copy_spanning_text(copy_text=["v"])
+
+    assert [table.cells[i][1].text for i in range(3)] == ["", "middle", "bottom"]
