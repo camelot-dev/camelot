@@ -1496,12 +1496,17 @@ class TableList:
         compress : bool
             Whether or not to add files to a ZIP archive.
 
+        The directory of ``path`` is created if it does not exist.
+
         """
+        outdir = os.path.dirname(path)
+        if outdir:
+            os.makedirs(outdir, exist_ok=True)
         if compress:
             with tempfile.TemporaryDirectory() as dirname:
                 self._export_to_dir(path, f, dirname, compress=True)
         else:
-            self._export_to_dir(path, f, os.path.dirname(path), compress=False)
+            self._export_to_dir(path, f, outdir, compress=False)
 
     def _export_to_dir(
         self, path: str, f: object, dirname: str, *, compress: bool
