@@ -11,6 +11,8 @@
 
 **Camelot** is a Python library that can help you extract tables from PDFs.
 
+> **Prefer a point-and-click interface?** [Excalibur](https://github.com/camelot-dev/excalibur) is the web interface to Camelot: upload a PDF, draw table areas and column separators on the page, and download the tables as CSV, Excel, JSON or HTML. Try the [online demo](https://excalibur-sh8m.onrender.com) or `pip install excalibur-py`.
+
 ## Features
 
 - 📊 **Five parsers** — `lattice` (ruled tables), `stream` (whitespace), the text-alignment `network` / `hybrid`, and the optional neural `ml` (Table Transformer) for hard borderless tables — plus `flavor="auto"` to pick one for you.

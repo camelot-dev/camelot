@@ -312,6 +312,10 @@ In cases such as `these <../_static/pdf/table_areas.pdf>`__, it can be useful to
 
 Table areas that you want camelot to analyze can be passed as a list of comma-separated strings to :meth:`read_pdf() <camelot.read_pdf>`, using the ``table_areas`` keyword argument.
 
+.. tip:: Rather than reading coordinates off a plot, you can draw table areas and column separators on the page in `Excalibur`_, Camelot's web interface. The rule it saves holds the same ``table_areas`` and ``columns`` coordinates, and from Excalibur 1.3, ``excalibur extract --rule rule.json`` applies it to a batch of PDFs.
+
+.. _Excalibur: https://github.com/camelot-dev/excalibur
+
 .. container:: full-width
 
    .. code-block:: pycon
