@@ -6,6 +6,13 @@ on:
       - master
   release:
     types: [published]
+  # Publish an existing tag to PyPI by hand, e.g. when the release run failed.
+  # The tag's release is immutable, so it can't simply be re-published.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build and publish (e.g. v2.3.0)"
+        required: true
 
 jobs:
   release-drafter:
@@ -24,20 +31,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build-and-publish:
-    name: Build, Sign, and Publish to PyPI 📦
+    name: Build and Publish to PyPI 📦
     runs-on: ubuntu-latest
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
     environment:
       name: pypi
       url: https://pypi.org/p/camelot-py
     permissions:
       id-token: write
-      contents: write
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
           fetch-depth: 0
 
       - name: Set up Python
@@ -51,29 +58,10 @@ jobs:
       - name: Build a binary wheel and a source tarball
         run: python -m build
 
-      - name: Sign the dists with Sigstore
-        uses: sigstore/gh-action-sigstore-python@v3.5.0
-        with:
-          inputs: >-
-            ./dist/*.tar.gz
-            ./dist/*.whl
-
-      - name: Upload artifact signatures to GitHub Release
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        # --clobber: the Sigstore action above already attaches the signed
-        # dists to the release, so a plain upload errors with "asset already
-        # exists" and skips the PyPI publish below. Overwrite instead.
-        run: >-
-          gh release upload
-          "${{ github.event.release.tag_name }}" ./dist/*
-          --repo "$GITHUB_REPOSITORY"
-          --clobber
-
-      - name: Remove Sigstore files
-        run: rm -f dist/*.sig dist/*.crt dist/*.sigstore.json
-
       - name: Publish Python 🐍 distribution 📦 to PyPI
+        # Trusted publishing also uploads Sigstore attestations (PEP 740) for
+        # each file, shown on PyPI. The GitHub release is immutable once
+        # published, so no assets are attached to it afterwards.
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: "dist"

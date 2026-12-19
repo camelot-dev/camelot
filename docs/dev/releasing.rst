@@ -44,8 +44,8 @@ Release Steps
 
     Publishing the release will trigger the main release workflow. This workflow will perform the following steps:
     -   Build the Python distribution (wheel and source tarball) from the tagged commit.
-    -   Sign the distributions using Sigstore for enhanced supply chain security.
-    -   Publish the signed distributions to PyPI.
-    -   Upload the signed distributions and their signatures to the GitHub release assets.
+    -   Publish the distributions to PyPI with trusted publishing, which attaches Sigstore attestations (PEP 740) to each file.
+
+    Releases are immutable once published, so nothing is attached to the GitHub release afterwards. If the publish job fails, fix the workflow on ``master`` and run it by hand ("Run workflow" on the Actions tab) with the release's tag; it builds and publishes that tag.
 
 You can monitor the progress of this workflow under the "Actions" tab of the repository.
