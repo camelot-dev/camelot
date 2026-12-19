@@ -35,14 +35,14 @@ Try it yourself in our interactive quickstart notebook. [![image](https://colab.
 
 Or check out a simple example using [this pdf](https://github.com/camelot-dev/camelot/blob/master/docs/_static/pdf/foo.pdf).
 
-<pre>
+```pycon
 >>> import camelot
 >>> tables = camelot.read_pdf('foo.pdf')
 >>> tables
-&lt;TableList n=1&gt;
+<TableList n=1>
 >>> tables.export('foo.csv', f='csv', compress=True) # json, excel, html, markdown, sqlite
 >>> tables[0]
-&lt;Table shape=(7, 7)&gt;
+<Table shape=(7, 7)>
 >>> tables[0].parsing_report
 {
     'accuracy': 99.02,
@@ -52,7 +52,7 @@ Or check out a simple example using [this pdf](https://github.com/camelot-dev/ca
 }
 >>> tables[0].to_csv('foo.csv') # to_json, to_excel, to_html, to_markdown, to_sqlite
 >>> tables[0].df # get a pandas DataFrame!
-</pre>
+```
 
 | Cycle Name | KI (1/km) | Distance (mi) | Percent Fuel Savings |                 |                 |                |
 | ---------- | --------- | ------------- | -------------------- | --------------- | --------------- | -------------- |
