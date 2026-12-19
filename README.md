@@ -11,6 +11,8 @@
 
 **Camelot** is a Python library that can help you extract tables from PDFs.
 
+> **Prefer a point-and-click interface?** [Excalibur](https://github.com/camelot-dev/excalibur) is the web interface to Camelot: upload a PDF, draw table areas and column separators on the page, and download the tables as CSV, Excel, JSON or HTML. Try the [online demo](https://excalibur-sh8m.onrender.com) or `pip install excalibur-py`.
+
 ## Features
 
 - 📊 **Five parsers** — `lattice` (ruled tables), `stream` (whitespace), the text-alignment `network` / `hybrid`, and the optional neural `ml` (Table Transformer) for hard borderless tables — plus `flavor="auto"` to pick one for you.
@@ -33,14 +35,14 @@ Try it yourself in our interactive quickstart notebook. [![image](https://colab.
 
 Or check out a simple example using [this pdf](https://github.com/camelot-dev/camelot/blob/master/docs/_static/pdf/foo.pdf).
 
-<pre>
+```pycon
 >>> import camelot
 >>> tables = camelot.read_pdf('foo.pdf')
 >>> tables
-&lt;TableList n=1&gt;
+<TableList n=1>
 >>> tables.export('foo.csv', f='csv', compress=True) # json, excel, html, markdown, sqlite
 >>> tables[0]
-&lt;Table shape=(7, 7)&gt;
+<Table shape=(7, 7)>
 >>> tables[0].parsing_report
 {
     'accuracy': 99.02,
@@ -50,7 +52,7 @@ Or check out a simple example using [this pdf](https://github.com/camelot-dev/ca
 }
 >>> tables[0].to_csv('foo.csv') # to_json, to_excel, to_html, to_markdown, to_sqlite
 >>> tables[0].df # get a pandas DataFrame!
-</pre>
+```
 
 | Cycle Name | KI (1/km) | Distance (mi) | Percent Fuel Savings |                 |                 |                |
 | ---------- | --------- | ------------- | -------------------- | --------------- | --------------- | -------------- |
