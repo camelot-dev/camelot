@@ -12,6 +12,11 @@ like the other flavors. The model never emits a single character of cell text,
 so it cannot hallucinate or alter a value; OCR-grade substitution errors are
 impossible because no recognition of glyphs happens here at all.
 
+``structure_model='lynxtsr'`` reads the structure with LynxTSR instead: it
+predicts the row and column separators and the merged cells directly, so the
+grid needs no box merging. It runs on ONNX Runtime (no torch) — install it with
+``pip install 'camelot-py[lynxtsr]'``.
+
 The heavy dependencies (``torch`` / ``transformers`` / ``timm``) are optional
 and imported lazily — install them with ``pip install 'camelot-py[ml]'``. The
 box-to-grid post-processing and the image→PDF coordinate mapping are pure
@@ -51,6 +56,10 @@ LABEL_SPANNING = "table spanning cell"
 #: is trained on PubTables-1M + FinTabNet.c (stronger on financial/borderless).
 DEFAULT_STRUCTURE_MODEL = "microsoft/table-transformer-structure-recognition-v1.1-all"
 DEFAULT_DETECTION_MODEL = "microsoft/table-transformer-detection"
+
+#: ``structure_model`` value that reads the structure with LynxTSR (Apache-2.0,
+#: ONNX Runtime) instead of a TATR checkpoint.
+LYNXTSR = "lynxtsr"
 
 #: Two detections whose centres on an axis lie within this many pixels are
 #: treated as the same row/column band and merged (the model occasionally emits
@@ -219,6 +228,43 @@ def objects_to_grid(objects, score_thresh=0.5, merge_tol=DEFAULT_MERGE_TOL):
     return MLGrid(col_bounds=col_bounds, row_bounds=row_bounds, spans=span_cells)
 
 
+def lynxtsr_to_grid(row_edges, col_edges, cells, offset=(0.0, 0.0)):
+    """Build a table grid from a LynxTSR reading (pure).
+
+    Parameters
+    ----------
+    row_edges : list of float
+        The rows' edges from top to bottom (rows + 1 values), in pixels of the
+        image that was read.
+    col_edges : list of float
+        The columns' edges from left to right (columns + 1 values).
+    cells : iterable
+        Cells with ``row``, ``col``, ``row_span`` and ``col_span`` attributes,
+        such as ``lynxtsr.Table.cells``.
+    offset : tuple, optional (default: (0.0, 0.0))
+        ``(x, y)`` added to every edge, mapping a crop back to the full page.
+
+    Returns
+    -------
+    MLGrid
+        Column/row bounds (image space) and spanning-cell index ranges.
+        Empty bounds mean no usable grid was found.
+    """
+    if len(row_edges) < 2 or len(col_edges) < 2:
+        return MLGrid()
+    dx, dy = offset
+    xs = [float(x) + dx for x in col_edges]
+    ys = [float(y) + dy for y in row_edges]
+    col_bounds = [(xs[i], xs[i + 1]) for i in range(len(xs) - 1)]
+    row_bounds = [(ys[i], ys[i + 1]) for i in range(len(ys) - 1)]
+    spans = [
+        (c.row, c.col, c.row + c.row_span - 1, c.col + c.col_span - 1)
+        for c in cells
+        if c.row_span > 1 or c.col_span > 1
+    ]
+    return MLGrid(col_bounds=col_bounds, row_bounds=row_bounds, spans=spans)
+
+
 def grid_to_pdf_cols_rows(grid, pdf_scalers):
     """Map an image-space grid to PDF-space ``cols`` / ``rows`` (pure).
 
@@ -294,6 +340,11 @@ _MODEL_CACHE: dict[tuple[str, str, str], _LoadedModels] = {}
 #: the concrete RapidOCR type is only importable with the [ocr] extra.
 _OCR_ENGINE: list[object] = []
 
+#: Process-level LynxTSR readers (lazy), keyed by the ONNX Runtime device they
+#: were built for. Building one loads the ONNX models, so reuse it across
+#: pages/calls.
+_LYNXTSR_READERS: dict[str, object] = {}
+
 
 class _OCRWord:
     """A textline-like wrapper around one OCR word, in PDF coordinate space.
@@ -343,15 +394,20 @@ class MachineLearning(BaseParser):
     strip_text : str, optional (default: '')
         Characters stripped from a cell before assignment.
     structure_model : str, optional
-        HuggingFace checkpoint for structure recognition.
+        HuggingFace checkpoint for structure recognition, or ``'lynxtsr'`` to
+        read the structure with LynxTSR (``pip install 'camelot-py[lynxtsr]'``).
+        LynxTSR runs on ONNX Runtime, so with ``table_areas`` given no torch
+        is needed.
     detection_model : str, optional
         HuggingFace checkpoint for table detection.
     device : str, optional (default: 'cpu')
-        Torch device, e.g. ``'cpu'`` or ``'cuda'``.
+        Torch device, e.g. ``'cpu'`` or ``'cuda'``. With
+        ``structure_model='lynxtsr'``, ``'cuda'`` runs LynxTSR on the GPU when
+        ONNX Runtime can, and on the CPU otherwise.
     detection_threshold : float, optional (default: 0.5)
         Score threshold for the detection model.
     structure_threshold : float, optional (default: 0.5)
-        Score threshold for the structure model.
+        Score threshold for the structure model (TATR only).
     crop_padding : int, optional (default: 10)
         Pixels of margin added around each detected table before structure
         recognition. TATR is trained on padded crops; the margin keeps the
@@ -423,16 +479,26 @@ class MachineLearning(BaseParser):
     # Lazy model loading (the only torch-dependent state)
     # ------------------------------------------------------------------ #
     def _load_models(self):
-        """Import torch/transformers and build the two TATR models once.
+        """Import torch/transformers and build the TATR models this parse needs, once.
+
+        With ``structure_model='lynxtsr'`` the TATR structure model is not
+        loaded; with ``table_areas`` also given, no TATR model is loaded and
+        torch is never imported.
 
         Raises
         ------
         ImportError
-            If the optional ML dependencies are not installed, with the
-            install hint.
+            If the optional ML (or LynxTSR) dependencies are not installed,
+            with the install hint.
         """
         if self._models is not None:
             return self._models
+        use_lynxtsr = self.structure_model == LYNXTSR
+        if use_lynxtsr:
+            self._load_lynxtsr()
+            if self.table_areas is not None:
+                self._models = _LoadedModels(None, None, None, None, None)
+                return self._models
         cache_key = (self.detection_model, self.structure_model, self.device)
         cached = _MODEL_CACHE.get(cache_key)
         if cached is not None:
@@ -454,19 +520,45 @@ class MachineLearning(BaseParser):
             .to(self.device)
             .eval()
         )
-        str_processor = AutoImageProcessor.from_pretrained(self.structure_model)
-        str_model = (
-            AutoModelForObjectDetection.from_pretrained(self.structure_model)
-            .to(self.device)
-            .eval()
-        )
+        if use_lynxtsr:
+            str_processor = str_model = None
+        else:
+            str_processor = AutoImageProcessor.from_pretrained(self.structure_model)
+            str_model = (
+                AutoModelForObjectDetection.from_pretrained(self.structure_model)
+                .to(self.device)
+                .eval()
+            )
+            self._normalize_processor_size(str_processor)
         self._normalize_processor_size(det_processor)
-        self._normalize_processor_size(str_processor)
         self._models = _LoadedModels(
             torch, det_processor, det_model, str_processor, str_model
         )
         _MODEL_CACHE[cache_key] = self._models
         return self._models
+
+    def _load_lynxtsr(self):
+        """Lazily build (and process-cache) the LynxTSR reader.
+
+        Raises
+        ------
+        ImportError
+            If LynxTSR is not installed, with the install hint.
+        """
+        device = "auto" if str(self.device).startswith("cuda") else "cpu"
+        reader = _LYNXTSR_READERS.get(device)
+        if reader is not None:
+            return reader
+        try:
+            from lynxtsr import TableReader
+        except ImportError as exc:
+            raise ImportError(
+                "structure_model='lynxtsr' requires LynxTSR. "
+                "Install it with: pip install 'camelot-py[lynxtsr]'"
+            ) from exc
+        reader = TableReader(device=device)
+        _LYNXTSR_READERS[device] = reader
+        return reader
 
     @staticmethod
     def _normalize_processor_size(processor):
@@ -655,6 +747,20 @@ class MachineLearning(BaseParser):
         )
         return [o.bbox for o in objects if o.label.startswith("table")]
 
+    def _padded_crop(self, region):
+        """Crop one table, padded by ``crop_padding`` px (clamped to the image).
+
+        Returns ``(crop, x0, y0)``: the crop and its top-left corner in
+        full-page image coordinates.
+        """
+        pad = self.crop_padding
+        width, height = self._image_rgb.size
+        x0 = max(0, int(region[0]) - pad)
+        y0 = max(0, int(region[1]) - pad)
+        x1 = min(width, int(region[2]) + pad)
+        y1 = min(height, int(region[3]) + pad)
+        return self._image_rgb.crop((x0, y0, x1, y1)), x0, y0
+
     def _recognize_structure(self, region):
         """Run structure recognition on one table crop.
 
@@ -664,13 +770,7 @@ class MachineLearning(BaseParser):
         DetectedObjects in *full-page* image coordinates (the padded-crop
         offset is added back), so downstream geometry is page-consistent.
         """
-        pad = self.crop_padding
-        width, height = self._image_rgb.size
-        x0 = max(0, int(region[0]) - pad)
-        y0 = max(0, int(region[1]) - pad)
-        x1 = min(width, int(region[2]) + pad)
-        y1 = min(height, int(region[3]) + pad)
-        crop = self._image_rgb.crop((x0, y0, x1, y1))
+        crop, x0, y0 = self._padded_crop(region)
         objects = self._infer(
             crop,
             self._models.str_processor,
@@ -685,6 +785,18 @@ class MachineLearning(BaseParser):
             )
             for o in objects
         ]
+
+    def _read_structure_lynxtsr(self, region):
+        """Read one table crop's structure with LynxTSR.
+
+        Uses the same padded crop as TATR. Returns an :class:`MLGrid` in
+        *full-page* image coordinates (the crop offset is added back).
+        """
+        crop, x0, y0 = self._padded_crop(region)
+        table = self._load_lynxtsr().read(crop)
+        return lynxtsr_to_grid(
+            table.row_edges, table.col_edges, table.cells, offset=(x0, y0)
+        )
 
     # ------------------------------------------------------------------ #
     # BaseParser pipeline hooks
@@ -705,10 +817,13 @@ class MachineLearning(BaseParser):
             self.flag_size = False
         self.table_bbox_parses = {}
         for region in self._detect_table_regions():
-            grid = objects_to_grid(
-                self._recognize_structure(region),
-                score_thresh=self.structure_threshold,
-            )
+            if self.structure_model == LYNXTSR:
+                grid = self._read_structure_lynxtsr(region)
+            else:
+                grid = objects_to_grid(
+                    self._recognize_structure(region),
+                    score_thresh=self.structure_threshold,
+                )
             if not grid.col_bounds or not grid.row_bounds:
                 continue
             cols, rows = grid_to_pdf_cols_rows(grid, self._pdf_scalers)

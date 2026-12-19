@@ -69,6 +69,12 @@ ml = [
 ocr = [
     "rapidocr-onnxruntime>=1.3",
 ]
+# Optional LynxTSR structure model for flavor='ml' (structure_model='lynxtsr'):
+# rows, columns and merged cells on ONNX Runtime, no torch.
+# `pip install 'camelot-py[lynxtsr]'`.
+lynxtsr = [
+    "lynxtsr[cpu]>=0.2",
+]
 ghostscript = [
     "ghostscript>=0.7",
 ]

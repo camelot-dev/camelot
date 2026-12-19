@@ -188,7 +188,7 @@ def _iter_fintabnet_jsonl(jsonl: Path, data_dir: Path, split, limit):
 # --------------------------------------------------------------------------
 # Runner
 # --------------------------------------------------------------------------
-def _camelot_grids(pdf_path, flavor, engine, device="cpu"):
+def _camelot_grids(pdf_path, flavor, engine, device="cpu", structure_model=None):
     import camelot
 
     kwargs = {"pages": "1", "flavor": flavor, "suppress_stdout": True}
@@ -196,6 +196,8 @@ def _camelot_grids(pdf_path, flavor, engine, device="cpu"):
         kwargs["engine"] = engine
     if flavor == "ml":
         kwargs["device"] = device
+        if structure_model:
+            kwargs["structure_model"] = structure_model
     return [t.df.values.tolist() for t in camelot.read_pdf(str(pdf_path), **kwargs)]
 
 
@@ -216,6 +218,11 @@ def main(argv=None):
     ap.add_argument(
         "--device", default="cpu", help="torch device for flavor='ml' (cpu/xpu/cuda)"
     )
+    ap.add_argument(
+        "--structure-model",
+        default=None,
+        help="flavor='ml' structure model: a TATR checkpoint or 'lynxtsr'",
+    )
     args = ap.parse_args(argv)
 
     if args.jsonl:
@@ -234,7 +241,9 @@ def main(argv=None):
         tic = time.perf_counter()
         try:
             pred_per[key] = {
-                1: _camelot_grids(pdf, args.flavor, args.engine, args.device)
+                1: _camelot_grids(
+                    pdf, args.flavor, args.engine, args.device, args.structure_model
+                )
             }
         except Exception as exc:  # noqa: BLE001 - bench records, never crashes
             pred_per[key] = {1: []}
@@ -250,6 +259,8 @@ def main(argv=None):
         tag += f"/{args.engine}"
     elif args.flavor == "ml":
         tag += f"/{args.device}"
+        if args.structure_model:
+            tag += f"/{args.structure_model}"
     print(
         f"FinTabNet [{tag}] n={n} time={total:.0f}s "
         f"F1={m['f1']:.3f} TEDS={m['teds']:.3f} row={m['row']:.3f} col={m['col']:.3f}"

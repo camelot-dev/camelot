@@ -182,6 +182,12 @@ the text**:
 Because the structure half runs on the page image, ``flavor='ml'`` is the
 only parser that works without a text layer at all.
 
+``structure_model='lynxtsr'`` reads the structure with `LynxTSR
+<https://github.com/torvexlabs/lynxtsr>`_ instead of TATR: it predicts the row
+and column separators and the merged cells directly, on ONNX Runtime
+(``pip install 'camelot-py[lynxtsr]'``). Table detection still uses TATR,
+unless ``table_areas`` is given — then no PyTorch is needed at all.
+
 Borderless accuracy
 ~~~~~~~~~~~~~~~~~~~~~
 

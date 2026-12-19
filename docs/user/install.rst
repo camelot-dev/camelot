@@ -69,6 +69,10 @@ Additional dependencies for Camelot can be installed using the following options
   ``flavor='ml'`` uses on scanned / image-only PDFs. See
   :ref:`ocr_opencv_conflict` below before installing it.
 
+- ``[lynxtsr]`` installs ``lynxtsr`` (ONNX Runtime, no PyTorch), which
+  ``flavor='ml'`` uses with ``structure_model='lynxtsr'`` to read the table
+  structure. With ``table_areas`` given, it needs no ``[ml]`` at all.
+
 Note that ``[ghostscript]`` only installs the python package ``ghostscript``, which provides an interface to the Ghostscript C-API. Users must still `download <https://www.ghostscript.com/>`_ and install Ghostscript manually.
 
 .. _ocr_opencv_conflict:

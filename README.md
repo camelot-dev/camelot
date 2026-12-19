@@ -139,6 +139,7 @@ uv pip install "."  # or: pip install "."
 pip install "camelot-py[ml]"      # neural flavor='ml' (Table Transformer; pulls PyTorch)
 pip install "camelot-py[ocr]"     # OCR text source for scanned PDFs (use with [ml])
 pip install "camelot-py[ml,ocr]"  # both — borderless + scanned
+pip install "camelot-py[lynxtsr]" # LynxTSR structure model for flavor='ml' (ONNX, no PyTorch)
 pip install "camelot-py[plot]"    # matplotlib debug plots
 ```
 
