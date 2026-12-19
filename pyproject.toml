@@ -43,6 +43,7 @@ Homepage = "https://github.com/camelot-dev/camelot"
 Repository = "https://github.com/camelot-dev/camelot"
 Documentation = "https://camelot-py.readthedocs.io/"
 Changelog = "https://github.com/camelot-dev/camelot/releases"
+Funding = "https://opencollective.com/camelot"
 
 [project.optional-dependencies]
 plot = [

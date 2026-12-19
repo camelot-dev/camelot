@@ -86,6 +86,13 @@ Why Camelot?
 See :ref:`comparison with similar libraries and tools <comparison>`.
 
 
+Support the development
+-----------------------
+
+If Camelot has helped you, please consider supporting its development with a one-time or monthly donation `on OpenCollective`_!
+
+.. _on OpenCollective: https://opencollective.com/camelot
+
 The User Guide
 --------------
 
