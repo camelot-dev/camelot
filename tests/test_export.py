@@ -89,8 +89,13 @@ def test_export_compress_makes_zip(tables, tmp_path, monkeypatch, fmt, ext):
 def test_compressed_export_cleans_up_on_archive_error(tables, tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
-    with pytest.raises(FileNotFoundError):
-        tables.export(str(tmp_path / "missing" / "out.csv"), compress=True)
+    def failing_zipfile(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(zipfile, "ZipFile", failing_zipfile)
+
+    with pytest.raises(OSError, match="disk full"):
+        tables.export(str(tmp_path / "out.csv"), compress=True)
 
     assert not list(tmp_path.iterdir())
 
@@ -176,3 +181,17 @@ def test_export_no_tables(tmp_path, fmt, compress):
             assert z.namelist() == []
     else:
         assert names == []
+
+
+@pytest.mark.parametrize("fmt", ["csv", "excel", "html", "json", "markdown", "sqlite"])
+@pytest.mark.parametrize("compress", [False, True])
+def test_export_creates_missing_directory(tmp_path, fmt, compress):
+    """The directory of the output path is created when it does not exist."""
+    ext = {"excel": ".xlsx", "sqlite": ".db"}.get(fmt, f".{fmt}")
+    out = tmp_path / "new" / "dir" / f"out{ext}"
+    TableList([_table([["a", "b"]])]).export(str(out), f=fmt, compress=compress)
+    names = [p.name for p in out.parent.iterdir()]
+    if compress:
+        assert names == ["out.zip"]
+    else:
+        assert names
