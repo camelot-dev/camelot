@@ -476,6 +476,14 @@ class PDFHandler:
                     if self._pages_cache is None:
                         self._pages_cache = self._resolve_pages(self._pages_spec, pdf)
                     pages = self._pages_cache
+                # The default "1" is not checked against the PDF when the spec
+                # is resolved, so a file without pages (a file that is not a
+                # PDF, for example) would fail inside playa with an IndexError.
+                if pages and max(pages) > len(pdf.pages):
+                    raise ValueError(
+                        f"Page {max(pages)} is out of range: pages are numbered "
+                        f"from 1 and this PDF has {len(pdf.pages)}"
+                    )
                 pages = [x - 1 for x in pages]
                 tables = pdf.pages[pages].map(
                     partial(
