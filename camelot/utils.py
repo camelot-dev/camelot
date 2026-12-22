@@ -1279,24 +1279,25 @@ def flag_font_size(
         The processed string with flagged super/subscripts.
     """
     # Determine size based on direction and collect text and size
-    d: list[tuple[str, float]] = []
     if direction == "horizontal":
-        d = [
-            (t.get_text(), np.round(t.height, decimals=6))
-            for t in textline
-            if not isinstance(t, LTAnno)
-        ]
+        dimension = "height"
     elif direction == "vertical":
-        d = [
-            (t.get_text(), np.round(t.width, decimals=6))
-            for t in textline
-            if not isinstance(t, LTAnno)
-        ]
+        dimension = "width"
     else:
         raise ValueError("Invalid direction provided. Use 'horizontal' or 'vertical'.")
 
+    # LTAnno objects are the spaces and line breaks added by layout analysis.
+    # They have no size of their own, so they stay in the run they follow.
+    d: list[tuple[str, float | None]] = []
+    sizes: set[float] = set()
+    size = None
+    for t in textline:
+        if not isinstance(t, LTAnno):
+            size = np.round(getattr(t, dimension), decimals=6)
+            sizes.add(size)
+        d.append((t.get_text(), size))
+
     # Check if we have multiple font sizes
-    sizes = {size for _, size in d}
     if len(sizes) > 1:
         min_size = min(sizes)
         flist: list[str] = []
@@ -1305,11 +1306,11 @@ def flag_font_size(
         # its reading order ("H<s>2</s>O", not "HO<s>2</s>").
         for size, run in groupby(d, itemgetter(1)):
             combined_chars = "".join(text for text, _ in run)
-            if combined_chars.strip():
-                if size == min_size:
-                    flist.append(f"<s>{combined_chars}</s>")
-                else:
-                    flist.append(combined_chars)
+            flagged = combined_chars.strip()
+            if size == min_size and flagged:
+                # keep the surrounding whitespace outside the tags
+                combined_chars = combined_chars.replace(flagged, f"<s>{flagged}</s>")
+            flist.append(combined_chars)
 
         fstring = "".join(flist)
     else:
