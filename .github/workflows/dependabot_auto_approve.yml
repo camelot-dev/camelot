@@ -1,7 +1,10 @@
 name: Dependabot Auto-Merge
 
+# pull_request, not pull_request_target: GitHub blocks pull_request_target
+# on public repos by default (every run was a startup failure). Dependabot
+# PRs still get the write token requested below on pull_request.
 on:
-  pull_request_target: # write token for approve/merge; never checks out PR code
+  pull_request:
     types:
       - opened
       - synchronize
