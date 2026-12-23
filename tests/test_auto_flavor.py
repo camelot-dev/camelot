@@ -54,3 +54,35 @@ def test_auto_render_cache_avoids_double_render(foo_pdf, monkeypatch):
     monkeypatch.setattr(ic.ImageConversionBackend, "convert", spy)
     camelot.read_pdf(foo_pdf, flavor="auto")  # foo.pdf: 1 ruled page
     assert rendered_pages.count(1) == 1
+
+
+def test_detect_flavor_uses_the_password(testdir):
+    # health_protected.pdf is health.pdf with owner/user passwords. The probe
+    # has to rasterise the page to count ruled lines, so without the password
+    # the render failed and every page of an encrypted document was classified
+    # 'network', whatever it looked like.
+    import os
+
+    plain = os.path.join(testdir, "health.pdf")
+    protected = os.path.join(testdir, "health_protected.pdf")
+
+    assert _detect_flavor(plain) == "lattice"
+    for password in ("ownerpass", "userpass"):
+        assert _detect_flavor(protected, password=password) == "lattice"
+
+
+def test_encrypted_pdf_rasterises_like_its_plaintext_twin(testdir):
+    # The password did not reach the image conversion backend, so 'lattice'
+    # raised ImageConversionError on an encrypted document even when the
+    # correct password was given, and 'auto' silently parsed it as 'network'.
+    import os
+
+    plain = os.path.join(testdir, "health.pdf")
+    protected = os.path.join(testdir, "health_protected.pdf")
+
+    for flavor in ("lattice", "auto"):
+        expected = camelot.read_pdf(plain, flavor=flavor)[0].df
+        for password in ("ownerpass", "userpass"):
+            tables = camelot.read_pdf(protected, flavor=flavor, password=password)
+            assert len(tables) == 1
+            assert tables[0].df.equals(expected)

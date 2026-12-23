@@ -148,6 +148,7 @@ class Hybrid(BaseParser):
         vertical_text,
         rotation,
         layout_kwargs,
+        password=None,
     ):
         """Call this method to prepare the page parsing .
 
@@ -174,6 +175,7 @@ class Hybrid(BaseParser):
             vertical_text,
             rotation,
             layout_kwargs,
+            password,
         )
         self.network_parser.prepare_page_parse(
             filename,
@@ -185,6 +187,7 @@ class Hybrid(BaseParser):
             vertical_text,
             rotation,
             layout_kwargs,
+            password,
         )
         self.lattice_parser.prepare_page_parse(
             filename,
@@ -196,6 +199,7 @@ class Hybrid(BaseParser):
             vertical_text,
             rotation,
             layout_kwargs,
+            password,
         )
 
     def _generate_columns_and_rows(self, bbox, table_idx):

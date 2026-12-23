@@ -1,5 +1,6 @@
 """Classes and functions for the ImageConversionBackend backends."""
 
+import inspect
 from typing import Any
 
 from .base import ConversionBackend
@@ -12,6 +13,19 @@ BACKENDS: dict[str, type[ConversionBackend]] = {
     "ghostscript": GhostscriptBackend,
     "poppler": PopplerBackend,
 }
+
+
+def _supports_password(func) -> bool:
+    """Whether *func* declares a ``password`` parameter.
+
+    Only pdfium can open an encrypted document; the ghostscript and poppler
+    commands take no password, so they are called as before and the fallback
+    chain reports their failure.
+    """
+    try:
+        return "password" in inspect.signature(func).parameters
+    except (TypeError, ValueError):  # pragma: no cover - builtins/C callables
+        return False
 
 
 class ImageConversionError(ValueError):  # noqa D101
@@ -100,7 +114,13 @@ class ImageConversionBackend:
 
             return backend
 
-    def convert(self, pdf_path: str, png_path: str, page: int = 1) -> None:
+    def convert(
+        self,
+        pdf_path: str,
+        png_path: str,
+        page: int = 1,
+        password: str | None = None,
+    ) -> None:
         """Convert PDF to png_path.
 
         Parameters
@@ -111,6 +131,8 @@ class ImageConversionBackend:
             Path where to save png file.
         page: int, optional
             Single page to convert.
+        password: str, optional
+            Password of an encrypted document.
 
         Raises
         ------
@@ -120,7 +142,12 @@ class ImageConversionBackend:
             [description]
         """
         try:
-            self.backend.convert(pdf_path, png_path, page=page)
+            self.backend.convert(
+                pdf_path,
+                png_path,
+                page=page,
+                **self._password_kwargs(self.backend.convert, password),
+            )
         except Exception as error:
             failed_backend: object = self.backend
             last_error = error
@@ -128,7 +155,12 @@ class ImageConversionBackend:
                 for fallback in self.fallbacks:
                     try:
                         converter = BACKENDS[fallback]()
-                        converter.convert(pdf_path, png_path, page=page)
+                        converter.convert(
+                            pdf_path,
+                            png_path,
+                            page=page,
+                            **self._password_kwargs(converter.convert, password),
+                        )
                     except Exception as fallback_error:
                         failed_backend = fallback
                         last_error = fallback_error
@@ -137,7 +169,14 @@ class ImageConversionBackend:
             msg = f"Image conversion failed with image conversion backend {failed_backend!r}\n error: {last_error}"
             raise ImageConversionError(msg) from last_error
 
-    def to_array(self, pdf_path: str, page: int = 1):
+    @staticmethod
+    def _password_kwargs(func, password: str | None) -> dict[str, Any]:
+        """``{"password": password}`` when *func* takes one and it is set."""
+        if password and _supports_password(func):
+            return {"password": password}
+        return {}
+
+    def to_array(self, pdf_path: str, page: int = 1, password: str | None = None):
         """Render a page to an in-memory BGR ndarray, skipping the PNG file.
 
         Uses the backend's native in-memory render (``to_array``) when it
@@ -149,7 +188,11 @@ class ImageConversionBackend:
         """
         if hasattr(self.backend, "to_array"):
             try:
-                return self.backend.to_array(pdf_path, page=page)
+                return self.backend.to_array(
+                    pdf_path,
+                    page=page,
+                    **self._password_kwargs(self.backend.to_array, password),
+                )
             except Exception as f:
                 if not self.use_fallback:
                     msg = f"Image conversion failed with backend {self.backend!r}\n error: {f}"
@@ -161,5 +204,5 @@ class ImageConversionBackend:
         from ..utils import build_file_path_in_temp_dir
 
         png_path = build_file_path_in_temp_dir("icb_to_array", ".png")
-        self.convert(pdf_path, png_path, page=page)
+        self.convert(pdf_path, png_path, page=page, password=password)
         return cv2.imread(png_path)

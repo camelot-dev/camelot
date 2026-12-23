@@ -563,6 +563,7 @@ class PDFHandler:
             vertical_text,
             rotation,
             layout_kwargs=layout_kwargs,
+            password=self.password or None,
         )
         tables = page_parser.extract_tables()
         if self.extract_background_colors and tables:
