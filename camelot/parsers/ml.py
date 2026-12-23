@@ -682,7 +682,7 @@ class MachineLearning(BaseParser):
         import cv2
         from PIL import Image
 
-        image_bgr = self.icb.to_array(self.filename, self.page)
+        image_bgr = self.icb.to_array(self.filename, self.page, password=self.password)
         img_h, img_w = image_bgr.shape[0], image_bgr.shape[1]
         self._image_rgb = Image.fromarray(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB))
         self._ocr_cache = None  # OCR is per-page; clear any previous page's words

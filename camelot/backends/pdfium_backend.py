@@ -20,7 +20,12 @@ class PdfiumBackend(ConversionBackend):
         return False
 
     def convert(
-        self, pdf_path: str, png_path: str, resolution: int = 300, page: int = 1
+        self,
+        pdf_path: str,
+        png_path: str,
+        resolution: int = 300,
+        page: int = 1,
+        password: str | None = None,
     ) -> None:
         """Convert PDF to png.
 
@@ -32,6 +37,8 @@ class PdfiumBackend(ConversionBackend):
             Path where to save png file.
         page: int, optional
             Single page to convert.
+        password: str, optional
+            Password of an encrypted document.
 
         Raises
         ------
@@ -40,7 +47,7 @@ class PdfiumBackend(ConversionBackend):
         """
         if not self.installed():
             raise OSError(f"pypdfium2 is not available: {PDFIUM_EXC!r}")
-        doc = pdfium.PdfDocument(pdf_path)
+        doc = pdfium.PdfDocument(pdf_path, password=password)
         try:
             doc.init_forms()
             image = doc[page - 1].render(scale=resolution / 72).to_pil()
