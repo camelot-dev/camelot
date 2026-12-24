@@ -211,3 +211,16 @@ def test_hybrid_vector_engine_drops_empty_tables(testdir):
     tables = camelot.read_pdf(filename, flavor="hybrid", engine="vector")
     # no empty / degenerate tables leak out
     assert all(t.df.shape[0] > 0 and t.df.shape[1] > 0 for t in tables)
+
+
+def test_hybrid_merges_network_table_enclosing_lattice_table(testdir):
+    """A network table whose bbox encloses a lattice table is not a second table.
+
+    On us-005 the network parser finds one region covering most of the page,
+    with the ruled table inside it.
+    """
+    filename = os.path.join(testdir, _ICDAR, "competition-dataset-us/us-005.pdf")
+    tables = camelot.read_pdf(filename, flavor="hybrid")
+    assert len(tables) == 1
+    assert tables[0].flavor == "lattice"
+    assert tables[0].shape == (5, 2)
