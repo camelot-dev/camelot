@@ -672,9 +672,7 @@ def bboxes_overlap(bbox1, bbox2):
     """
     left1, bottom1, right1, top1 = bbox1
     left2, bottom2, right2, top2 = bbox2
-    return ((left1 < left2 < right1) or (left1 < right2 < right1)) and (
-        (bottom1 < bottom2 < top1) or (bottom1 < top2 < top1)
-    )
+    return left1 < right2 and left2 < right1 and bottom1 < top2 and bottom2 < top1
 
 
 def textlines_overlapping_bbox(bbox, textlines):
