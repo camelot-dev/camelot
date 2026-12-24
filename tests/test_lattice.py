@@ -1,6 +1,7 @@
 import os
 
 import pandas as pd
+import pytest
 from pandas.testing import assert_frame_equal
 
 import camelot
@@ -204,4 +205,16 @@ def test_lattice_narrow_column_gap(testdir):
 
     filename = os.path.join(testdir, "narrow_column_gap.pdf")
     tables = camelot.read_pdf(filename)
+    assert_frame_equal(df, tables[0].df)
+
+
+@pytest.mark.parametrize("split_text", [False, True])
+def test_lattice_narrow_column_gap_merged_cell(testdir, split_text):
+    """Text split at a ruling is kept when it ends inside a merged cell."""
+    df = pd.DataFrame(
+        [["Symbol A1", "Drain current", ""], ["Symbol B2", "Gate voltage", "Unit"]]
+    )
+
+    filename = os.path.join(testdir, "narrow_column_gap_merged_cell.pdf")
+    tables = camelot.read_pdf(filename, split_text=split_text)
     assert_frame_equal(df, tables[0].df)
