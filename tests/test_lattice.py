@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pandas as pd
 import pypdfium2 as pdfium
@@ -239,3 +240,9 @@ def test_cropped_page_background_colors(testdir, tmp_path, flavor):
     assert len(tables) == len(expected)
     for table, reference in zip(tables, expected, strict=True):
         assert_frame_equal(table.background_colors, reference.background_colors)
+
+
+def test_lattice_accepts_pathlike(foo_pdf):
+    """A pathlib.Path reaches the image backend without a type error."""
+    tables = camelot.read_pdf(Path(foo_pdf), flavor="lattice")
+    assert tables.n >= 1
