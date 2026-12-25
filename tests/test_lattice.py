@@ -212,7 +212,7 @@ def test_lattice_narrow_column_gap(testdir):
 @pytest.mark.parametrize("engine", ["combined", "raster"])
 def test_lattice_cropped_page(foo_pdf, tmp_path, engine):
     """The lines of a page with a CropBox line up with its text."""
-    cropped = tmp_path / "cropped.pdf"
+    cropped = str(tmp_path / "cropped.pdf")
     doc = pdfium.PdfDocument(foo_pdf)
     doc[0].set_cropbox(100, 100, 520, 300)
     doc.save(cropped)
@@ -227,7 +227,7 @@ def test_lattice_cropped_page(foo_pdf, tmp_path, engine):
 @pytest.mark.parametrize("flavor", ["lattice", "stream"])
 def test_cropped_page_background_colors(testdir, tmp_path, flavor):
     pdf = os.path.join(testdir, "background_lines_1.pdf")
-    cropped = tmp_path / "cropped.pdf"
+    cropped = str(tmp_path / "cropped.pdf")
     doc = pdfium.PdfDocument(pdf)
     width, height = doc[0].get_size()
     doc[0].set_cropbox(20, 30, width - 40, height - 10)
