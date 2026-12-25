@@ -21,7 +21,6 @@ from playa.miner import LTChar
 from playa.miner import LTImage
 from playa.miner import LTTextLineHorizontal
 from playa.miner import LTTextLineVertical
-from playa.utils import transform_bbox
 
 from .backends.pdfium_backend import PdfiumBackend
 from .core import TableList
@@ -583,15 +582,9 @@ class PDFHandler:
         if isinstance(parser, MachineLearning):
             # The model's grid uses the full RGB render, before any cropping.
             raster = np.asarray(parser._image_rgb)[:, :, ::-1]
-        # Lattice and ML scale their rasters to the full layout. Text-based parsers
-        # use PDF coordinates, but PDFium renders only the visible CropBox.
         full_page = (0, 0, *dimensions)
-        mx0, my0, mx1, my1 = page.mediabox
-        cx0, cy0, cx1, cy1 = page.cropbox
-        crop = (max(mx0, cx0), max(my0, cy0), min(mx1, cx1), min(my1, cy1))
-        visible = transform_bbox(page.ctm, crop)
-        image = raster if crop == page.mediabox else None
-        if image is None and cached and crop == page.mediabox:
+        image = raster
+        if image is None and cached:
             image = undo_rotation(cv2.imread(cached), rotation)
         for table in tables:
             if raster is not None and table.flavor in ("lattice", "machine_learning"):
@@ -605,4 +598,4 @@ class PDFHandler:
                     password=self.password,
                 )
                 image = undo_rotation(bgr, rotation)
-            table._set_background_colors(image, visible)
+            table._set_background_colors(image, full_page)
