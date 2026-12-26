@@ -123,25 +123,31 @@ def download_url(url: str) -> str | Path:
 
     """
     filename = f"{random_string(6)}.pdf"
-    with tempfile.NamedTemporaryFile("wb", delete=False) as f:  # noqa S310
-        # Valid url checking has been done in function is_url
-        headers = {
-            "User-Agent": "Mozilla/5.0",
-            # Ask only for codings _decode_content_encoding can undo.
-            "Accept-Encoding": "gzip;q=1.0, deflate;q=0.9, identity;q=0.5",
-        }
-        request = Request(url, None, headers)  # noqa: S310 - documented URL feature
-        obj = urlopen(request)  # noqa: S310 - user-supplied PDF URL; documented feature
+    headers = {
+        "User-Agent": "Mozilla/5.0",
+        # Ask only for codings _decode_content_encoding can undo.
+        "Accept-Encoding": "gzip;q=1.0, deflate;q=0.9, identity;q=0.5",
+    }
+    request = Request(url, None, headers)  # noqa: S310 - documented URL feature
+    with urlopen(request) as obj:  # noqa: S310 - user-supplied PDF URL; documented feature
         content_type = obj.info().get_content_type()
         if content_type != "application/pdf":
             raise NotImplementedError("File format not supported")
-        f.write(
-            _decode_content_encoding(
-                obj.read(), obj.headers.get("Content-Encoding", "")
-            )
+        payload = _decode_content_encoding(
+            obj.read(), obj.headers.get("Content-Encoding", "")
         )
-    filepath = os.path.join(os.path.dirname(f.name), filename)
-    shutil.move(f.name, filepath)
+
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile("wb", delete=False) as f:  # noqa S310
+            tmp_path = f.name
+            f.write(payload)
+        filepath = os.path.join(os.path.dirname(tmp_path), filename)
+        shutil.move(tmp_path, filepath)
+    except BaseException:
+        if tmp_path is not None and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+        raise
     return filepath
 
 
@@ -422,14 +428,19 @@ def scale_image(
         x2 = scale(x2, scaling_factor_x)
         y2 = scale(abs(translate(-img_y, y2)), scaling_factor_y)
 
-        # j_x and j_y are tuples of floats
-        j_x, j_y = zip(*tables[k])  # noqa B905
-        j_x_scaled = [scale(j, scaling_factor_x) for j in j_x]
-        j_y_scaled = [scale(abs(translate(-img_y, j)), scaling_factor_y) for j in j_y]
+        joints = tables[k]
+        if joints:
+            # j_x and j_y are tuples of floats
+            j_x, j_y = zip(*joints)  # noqa B905
+            j_x_scaled = [scale(j, scaling_factor_x) for j in j_x]
+            j_y_scaled = [
+                scale(abs(translate(-img_y, j)), scaling_factor_y) for j in j_y
+            ]
+            scaled_joints = list(zip(j_x_scaled, j_y_scaled))  # noqa B905
+        else:
+            scaled_joints = []
 
-        tables_new[(x1, y1, x2, y2)] = {
-            "joints": list(zip(j_x_scaled, j_y_scaled))  # noqa B905
-        }
+        tables_new[(x1, y1, x2, y2)] = {"joints": scaled_joints}
 
     # Scale vertical segments
     v_segments_new = []
