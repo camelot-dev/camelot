@@ -1377,9 +1377,11 @@ def _process_horizontal_cut(
         return cut_text
 
     r = r_idx[0]
-    x_cuts = [
-        (c, table.cells[r][c].x2) for c in x_overlap if table.cells[r][c].right
-    ] or [(x_overlap[0], table.cells[r][-1].x2)]
+    x_cuts = [(c, table.cells[r][c].x2) for c in x_overlap if table.cells[r][c].right]
+    if not table.cells[r][x_overlap[-1]].right:
+        # The textline ends in a merged cell that continues to the right
+        first = x_cuts[-1][0] + 1 if x_cuts else x_overlap[0]
+        x_cuts.append((first, table.cells[r][-1].x2))
 
     for obj in textline._objs:
         row = table.rows[r]
@@ -1412,9 +1414,11 @@ def _process_vertical_cut(
         return cut_text
 
     c = c_idx[0]
-    y_cuts = [
-        (r, table.cells[r][c].y1) for r in y_overlap if table.cells[r][c].bottom
-    ] or [(y_overlap[0], table.cells[-1][c].y1)]
+    y_cuts = [(r, table.cells[r][c].y1) for r in y_overlap if table.cells[r][c].bottom]
+    if not table.cells[y_overlap[-1]][c].bottom:
+        # The textline ends in a merged cell that continues downwards
+        first = y_cuts[-1][0] + 1 if y_cuts else y_overlap[0]
+        y_cuts.append((first, table.cells[-1][c].y1))
 
     for obj in textline._objs:
         col = table.cols[c]

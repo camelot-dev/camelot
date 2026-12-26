@@ -13,10 +13,12 @@ import pytest
 from playa.miner import LAParams
 from playa.miner import LTChar
 from playa.miner import LTTextBoxHorizontal
+from playa.miner import LTTextLine
 
 import camelot
 from camelot.core import Table
 from camelot.utils import bbox_from_str
+from camelot.utils import bbox_from_textlines
 from camelot.utils import bbox_intersection_area
 from camelot.utils import calculate_assignment_error
 from camelot.utils import compute_accuracy
@@ -24,6 +26,7 @@ from camelot.utils import download_url
 from camelot.utils import flag_font_size
 from camelot.utils import get_table_index
 from camelot.utils import image_bbox_to_pdf
+from camelot.utils import split_textline
 from tests.doubles import TextlineStub
 
 
@@ -76,6 +79,35 @@ def _chars(*runs):
 )
 def test_flag_font_size_keeps_reading_order(runs, expected, direction):
     assert flag_font_size(_chars(*runs), direction) == expected
+
+
+@pytest.mark.parametrize(
+    ("direction", "expected"),
+    [
+        ("horizontal", [(0, 0, "a"), (0, 1, "b")]),
+        ("vertical", [(0, 0, "a"), (1, 0, "b")]),
+    ],
+)
+def test_split_textline_keeps_text_in_merged_cell(direction, expected):
+    # "a" is in the first cell, "b" in a merged cell made of the other two
+    if direction == "horizontal":
+        table = Table([(0, 10), (10, 20), (20, 30)], [(10, 0)]).set_all_edges()
+        table.cells[0][1].right = table.cells[0][2].left = False
+        boxes = [(4, 4, 6, 6), (14, 4, 16, 6)]
+    else:
+        table = Table([(0, 10)], [(30, 20), (20, 10), (10, 0)]).set_all_edges()
+        table.cells[1][0].bottom = table.cells[2][0].top = False
+        boxes = [(4, 24, 6, 26), (4, 14, 6, 16)]
+
+    chars = _chars(("ab", 2))
+    for char, box in zip(chars, boxes, strict=True):
+        char.x0, char.y0, char.x1, char.y1 = box
+    textline = mock.MagicMock(spec=LTTextLine)
+    textline.is_empty.return_value = False
+    textline.bbox = bbox_from_textlines(chars)
+    textline._objs = chars
+
+    assert split_textline(table, textline, direction) == expected
 
 
 # --- Coverage for camelot.utils helpers refactored in #718 -------------------
