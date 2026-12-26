@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import tempfile
 import zipfile
@@ -5,7 +6,9 @@ from contextlib import closing
 
 import pandas as pd
 import pytest
+from openpyxl import load_workbook
 
+import camelot
 from camelot.core import Table
 from camelot.core import TableList
 
@@ -123,6 +126,33 @@ def test_table_to_excel_custom_sheet_names(tmp_path):
     assert list(sheets) == ["January", "February"]
     assert sheets["January"].values.tolist() == [["first", "row"]]
     assert sheets["February"].values.tolist() == [["second", "row"]]
+
+
+@pytest.mark.parametrize("engine", ["openpyxl", "xlsxwriter"])
+@pytest.mark.parametrize("method", ["to_excel", "export"])
+def test_excel_keeps_text_as_text(tmp_path, engine, method):
+    # Text that starts with "=" was written as a formula, and control
+    # characters raised IllegalCharacterError (#42).
+    pytest.importorskip(engine)
+    out = tmp_path / "out.xlsx"
+    table = _table([["=1+1", "= see note"], ["a\x02b\ufffe", "c\nd"]])
+    with pd.option_context("io.excel.xlsx.writer", engine):
+        if method == "to_excel":
+            table.to_excel(str(out))
+        else:
+            TableList([table]).export(str(out), f="excel")
+    cells = [cell for row in load_workbook(out).worksheets[0] for cell in row]
+    assert [cell.value for cell in cells] == ["=1+1", "= see note", "ab", "c\nd"]
+    assert {cell.data_type for cell in cells} == {"s"}
+
+
+def test_export_excel_pdf_with_control_characters(testdir, tmp_path):
+    out = tmp_path / "out.xlsx"
+    tables = camelot.read_pdf(os.path.join(testdir, "tabula/offense.pdf"))
+    assert "\x17" in tables[0].df.to_string()
+    with pd.option_context("io.excel.xlsx.writer", "openpyxl"):
+        tables.export(str(out), f="excel")
+    assert pd.read_excel(out, header=None).shape == tables[0].shape
 
 
 def test_table_to_excel_append_with_xlsxwriter_default(tmp_path):
