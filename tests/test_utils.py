@@ -6,6 +6,7 @@ import http.server
 import os
 import threading
 import zlib
+from types import SimpleNamespace
 from unittest import mock
 
 import playa.miner as pm
@@ -22,6 +23,7 @@ from camelot.utils import calculate_assignment_error
 from camelot.utils import compute_accuracy
 from camelot.utils import download_url
 from camelot.utils import flag_font_size
+from camelot.utils import get_rotation
 from camelot.utils import get_table_index
 from camelot.utils import image_bbox_to_pdf
 from tests.doubles import TextlineStub
@@ -447,3 +449,16 @@ def test_parsed_accuracy_and_confidence_stay_in_range(testdir, flavor):
     for table in tables:
         assert 0 <= table.accuracy <= 100
         assert 0.0 <= table.confidence <= 1.0
+
+
+@pytest.mark.parametrize(
+    ("scale", "fontsize", "rotation"),
+    [(1, 12, ""), (-1, 12, "upside_down"), (-1, -12, ""), (1, -12, "upside_down")],
+)
+def test_get_rotation_upside_down(scale, fontsize, rotation):
+    """A negative font size turns the text just like a negative matrix."""
+    char = SimpleNamespace(
+        matrix=(scale, 0, 0, scale, 0, 0),
+        graphicstate=SimpleNamespace(fontsize=fontsize),
+    )
+    assert get_rotation([char], [], []) == rotation

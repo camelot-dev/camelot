@@ -23,8 +23,8 @@ def undo_rotation(pdf_image, rotation):
     ----------
     pdf_image: numpy.ndarray representing the image.
     rotation: str
-       Either "" (no rotation), "clockwise", or "anticlockwise".  The
-       **inverse** of this rotation will be applied to the image.
+       Either "" (no rotation), "clockwise", "anticlockwise", or
+       "upside_down".  The **inverse** of this rotation will be applied to the image.
 
     Returns
     -------
@@ -34,6 +34,8 @@ def undo_rotation(pdf_image, rotation):
         return cv2.rotate(pdf_image, cv2.ROTATE_90_COUNTERCLOCKWISE)
     if rotation == "anticlockwise":
         return cv2.rotate(pdf_image, cv2.ROTATE_90_CLOCKWISE)
+    if rotation == "upside_down":
+        return cv2.rotate(pdf_image, cv2.ROTATE_180)
     return pdf_image
 
 
@@ -62,8 +64,8 @@ def adaptive_threshold(
         For more information, refer `OpenCV's adaptiveThreshold
         <https://docs.opencv.org/2.4/modules/imgproc/doc/miscellaneous_transformations.html#adaptivethreshold>`_.
     rotation: str, optional (default: "")
-        Either "" (no rotation), "clockwise", or "anticlockwise".  The
-        **inverse** of this rotation will be applied to the image.
+        Either "" (no rotation), "clockwise", "anticlockwise", or
+        "upside_down".  The **inverse** of this rotation will be applied to the image.
 
     Returns
     -------

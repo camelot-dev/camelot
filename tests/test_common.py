@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import pypdfium2 as pdfium
 import pytest
 from pandas.testing import assert_frame_equal
 
@@ -542,3 +543,21 @@ def test_overlapping_text_preserves_adjacent_cell(testdir):
         f"rows {list(missing.index)} are missing their Vers.-Nummer — "
         "text_in_bbox content-aware dedup regressed."
     )
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "network", "hybrid"])
+def test_upside_down_page(testdir, tmp_path, flavor):
+    """A page turned by 180 degrees gives the same table as the upright one."""
+    pdf = os.path.join(testdir, "background_lines_1.pdf")
+    turned = str(tmp_path / "turned.pdf")
+    doc = pdfium.PdfDocument(pdf)
+    doc[0].set_rotation(180)
+    doc.save(turned)
+    doc.close()
+
+    expected = camelot.read_pdf(pdf, flavor=flavor, extract_background_colors=True)
+    tables = camelot.read_pdf(turned, flavor=flavor, extract_background_colors=True)
+    assert len(tables) == len(expected)
+    for table, reference in zip(tables, expected, strict=True):
+        assert_frame_equal(table.df, reference.df)
+        assert_frame_equal(table.background_colors, reference.background_colors)

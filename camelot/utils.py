@@ -473,8 +473,9 @@ def get_rotation(chars, horizontal_text, vertical_text):
     -------
     rotation : string
         '' if text in table is upright, 'anticlockwise' if
-        rotated 90 degree anticlockwise and 'clockwise' if
-        rotated 90 degree clockwise.
+        rotated 90 degree anticlockwise, 'clockwise' if
+        rotated 90 degree clockwise and 'upside_down' if
+        rotated 180 degree.
 
     """
     rotation = ""
@@ -484,6 +485,15 @@ def get_rotation(chars, horizontal_text, vertical_text):
         clockwise = sum(t.matrix[1] < 0 and t.matrix[2] > 0 for t in chars)
         anticlockwise = sum(t.matrix[1] > 0 and t.matrix[2] < 0 for t in chars)
         rotation = "anticlockwise" if clockwise < anticlockwise else "clockwise"
+    else:
+        # The matrix leaves out the font size, and a negative one turns the text.
+        upside_down = sum(
+            t.matrix[0] * t.graphicstate.fontsize < 0
+            and t.matrix[3] * t.graphicstate.fontsize < 0
+            for t in chars
+        )
+        if upside_down > len(chars) / 2:
+            rotation = "upside_down"
     return rotation
 
 
