@@ -11,6 +11,7 @@ from unittest import mock
 import playa.miner as pm
 import pytest
 from playa.miner import LAParams
+from playa.miner import LTAnno
 from playa.miner import LTChar
 from playa.miner import LTTextBoxHorizontal
 
@@ -76,6 +77,29 @@ def _chars(*runs):
 )
 def test_flag_font_size_keeps_reading_order(runs, expected, direction):
     assert flag_font_size(_chars(*runs), direction) == expected
+
+
+@pytest.mark.parametrize(
+    ("runs", "expected"),
+    [
+        ([("No.", 10), "\n", ("of HHs", 10)], "No.\nof HHs"),
+        ([("24.91", 10), ("2", 6), "\n"], "24.91<s>2</s>\n"),
+        ([("x", 10), ("2", 6), " ", ("m", 10)], "x<s>2</s> m"),
+        ([("Area", 10), (" ", 8), ("3", 6)], "Area <s>3</s>"),
+    ],
+)
+def test_flag_font_size_keeps_whitespace(runs, expected):
+    textline = []
+    for run in runs:
+        textline += [LTAnno(run)] if isinstance(run, str) else _chars(run)
+    assert flag_font_size(textline, "horizontal") == expected
+
+
+def test_flag_size_keeps_spaces_and_line_breaks(foo_pdf):
+    # foo.pdf has no super/subscripts, so flagging must not change any cell
+    plain = camelot.read_pdf(foo_pdf)
+    flagged = camelot.read_pdf(foo_pdf, flag_size=True)
+    assert flagged[0].data == plain[0].data
 
 
 # --- Coverage for camelot.utils helpers refactored in #718 -------------------
