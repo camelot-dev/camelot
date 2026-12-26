@@ -437,10 +437,6 @@ class PDFHandler:
         # Default parser used by any page without a per_page override.
         parser_obj = PARSERS[flavor]
         parser = parser_obj(debug=self.debug, **kwargs)
-        if render_cache and hasattr(parser, "_render_cache"):
-            # Pre-rendered page images (page_no -> png path) from the
-            # flavor='auto' probe, so the parser skips re-rasterising them.
-            parser._render_cache = render_cache
 
         # Compute worker count up-front so we can pass it to playa.open(). The
         # old code also gated the parallel branch on len(self.pages) > 1, but
@@ -540,15 +536,24 @@ class PDFHandler:
         if not suppress_stdout:
             logger.info("Processing page %d", page_no)
         overrides = (per_page or {}).get(page_no)
+        page_kwargs = base_kwargs or {}
         if overrides:
-            page_flavor = overrides.get("flavor", flavor)
-            merged = dict(base_kwargs or {})
-            for k, v in overrides.items():
-                if k != "flavor":
-                    merged[k] = v
-            page_parser = PARSERS[page_flavor](debug=self.debug, **merged)
+            page_kwargs = {**page_kwargs, **overrides}
+            page_flavor = page_kwargs.pop("flavor", flavor)
+            page_parser = PARSERS[page_flavor](debug=self.debug, **page_kwargs)
         else:
             page_parser = parser
+
+        # The auto probe uses pdfium with fallback enabled. Reuse its image
+        # only when the selected page parser uses the same render settings.
+        if (
+            render_cache
+            and isinstance(page_parser, Lattice)
+            and page_kwargs.get("backend", "pdfium") == "pdfium"
+            and page_kwargs.get("use_fallback", True)
+        ):
+            page_parser._render_cache = render_cache
+
         layout, dimensions, images, chars, horizontal_text, vertical_text, rotation = (
             self._get_layout(page, **layout_kwargs)
         )

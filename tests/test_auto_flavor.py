@@ -1,5 +1,9 @@
 """Regression tests for the flavor='auto' detection probe (_detect_flavor)."""
 
+from unittest.mock import patch
+
+import pytest
+
 import camelot
 from camelot.io import _detect_flavor
 
@@ -37,6 +41,46 @@ def test_auto_routes_lattice_pages_through_combined_engine(foo_pdf, monkeypatch)
     monkeypatch.setattr(handlers_mod.PDFHandler, "parse", spy)
     camelot.read_pdf(foo_pdf, flavor="auto")
     assert seen.get("engine") == "combined"
+
+
+def test_auto_reuses_render_with_per_page_settings(foo_pdf):
+    import camelot.backends.pdfium_backend as pdfium
+
+    # Both the PNG probe and the in-memory parser render pass through here.
+    with patch.object(pdfium, "_render_page", wraps=pdfium._render_page) as render:
+        tables = camelot.read_pdf(
+            foo_pdf, flavor="auto", per_page={1: {"line_scale": 40}}
+        )
+    assert len(tables) == 1
+    render.assert_called_once()
+
+
+@pytest.mark.parametrize("override", [False, True])
+def test_auto_respects_custom_lattice_backend(foo_pdf, override):
+    from camelot.backends.pdfium_backend import PdfiumBackend
+
+    backend = PdfiumBackend()
+    kwargs = {"backend": backend}
+    if override:
+        kwargs = {"per_page": {1: kwargs}}
+    with patch.object(backend, "to_array", wraps=backend.to_array) as render:
+        tables = camelot.read_pdf(foo_pdf, flavor="auto", **kwargs)
+    assert len(tables) == 1
+    render.assert_called_once()
+
+
+def test_auto_does_not_reuse_fallback_when_disabled(foo_pdf, monkeypatch):
+    from camelot.backends.image_conversion import ImageConversionError
+    from camelot.backends.pdfium_backend import PdfiumBackend
+    from tests.doubles import PdfiumBackendError
+
+    # Detection can succeed via fallback, but extraction must respect the flag.
+    monkeypatch.setattr(
+        "camelot.backends.image_conversion.BACKENDS",
+        {"pdfium": PdfiumBackendError, "ghostscript": PdfiumBackend},
+    )
+    with pytest.raises(ImageConversionError):
+        camelot.read_pdf(foo_pdf, flavor="auto", use_fallback=False)
 
 
 def test_auto_render_cache_avoids_double_render(foo_pdf, monkeypatch):
