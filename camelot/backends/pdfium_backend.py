@@ -11,6 +11,17 @@ except ModuleNotFoundError as e:
     PDFIUM_EXC = e
 
 
+def _render_page(page, resolution: int):
+    """Render the whole page, also when a CropBox shows only a part of it.
+
+    The parsers scale the image to the size of the MediaBox, which is what the
+    text coordinates are relative to. Without a CropBox pdfium renders that box;
+    it treats an empty CropBox as missing.
+    """
+    page.set_cropbox(0, 0, 0, 0)
+    return page.render(scale=resolution / 72).to_pil()
+
+
 class PdfiumBackend(ConversionBackend):
     """Classmethod to create PdfiumBackend."""
 
@@ -43,7 +54,7 @@ class PdfiumBackend(ConversionBackend):
         doc = pdfium.PdfDocument(pdf_path)
         try:
             doc.init_forms()
-            image = doc[page - 1].render(scale=resolution / 72).to_pil()
+            image = _render_page(doc[page - 1], resolution)
             try:
                 image.save(png_path)
             finally:
@@ -72,7 +83,7 @@ class PdfiumBackend(ConversionBackend):
         doc = pdfium.PdfDocument(pdf_path, password=password)
         try:
             doc.init_forms()
-            image = doc[page - 1].render(scale=resolution / 72).to_pil()
+            image = _render_page(doc[page - 1], resolution)
             try:
                 rgb = np.asarray(image.convert("RGB"))
                 return np.ascontiguousarray(rgb[:, :, ::-1])  # RGB -> BGR

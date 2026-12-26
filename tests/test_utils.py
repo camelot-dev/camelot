@@ -434,6 +434,22 @@ def test_compute_accuracy_stays_within_0_to_100():
         compute_accuracy([[50, [0.0]]])
 
 
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "hybrid", "network"])
+def test_parsed_accuracy_and_confidence_stay_in_range(testdir, flavor):
+    """A real parse must respect the bounds compute_accuracy now enforces.
+
+    Every flavor reads this file with no assignment error at all, which is the
+    case the float accumulation used to push past the ceiling.
+    """
+    filename = os.path.join(testdir, "lattice_one_row_next_page.pdf")
+    tables = camelot.read_pdf(filename, flavor=flavor, pages="1")
+
+    assert len(tables) > 0
+    for table in tables:
+        assert 0 <= table.accuracy <= 100
+        assert 0.0 <= table.confidence <= 1.0
+
+
 @pytest.mark.parametrize(
     "bbox1, bbox2, expected",
     [
