@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import tempfile
 import zipfile
@@ -5,7 +6,9 @@ from contextlib import closing
 
 import pandas as pd
 import pytest
+from openpyxl import load_workbook
 
+import camelot
 from camelot.core import Table
 from camelot.core import TableList
 
@@ -125,6 +128,33 @@ def test_table_to_excel_custom_sheet_names(tmp_path):
     assert sheets["February"].values.tolist() == [["second", "row"]]
 
 
+@pytest.mark.parametrize("engine", ["openpyxl", "xlsxwriter"])
+@pytest.mark.parametrize("method", ["to_excel", "export"])
+def test_excel_keeps_text_as_text(tmp_path, engine, method):
+    # Text that starts with "=" was written as a formula, and control
+    # characters raised IllegalCharacterError (#42).
+    pytest.importorskip(engine)
+    out = tmp_path / "out.xlsx"
+    table = _table([["=1+1", "= see note"], ["a\x02b\ufffe", "c\nd"]])
+    with pd.option_context("io.excel.xlsx.writer", engine):
+        if method == "to_excel":
+            table.to_excel(str(out))
+        else:
+            TableList([table]).export(str(out), f="excel")
+    cells = [cell for row in load_workbook(out).worksheets[0] for cell in row]
+    assert [cell.value for cell in cells] == ["=1+1", "= see note", "ab", "c\nd"]
+    assert {cell.data_type for cell in cells} == {"s"}
+
+
+def test_export_excel_pdf_with_control_characters(testdir, tmp_path):
+    out = tmp_path / "out.xlsx"
+    tables = camelot.read_pdf(os.path.join(testdir, "tabula/offense.pdf"))
+    assert "\x17" in tables[0].df.to_string()
+    with pd.option_context("io.excel.xlsx.writer", "openpyxl"):
+        tables.export(str(out), f="excel")
+    assert pd.read_excel(out, header=None).shape == tables[0].shape
+
+
 def test_table_to_excel_append_with_xlsxwriter_default(tmp_path):
     out = tmp_path / "tables.xlsx"
     _table([["first", "row"]], page=1).to_excel(str(out))
@@ -147,6 +177,20 @@ def test_table_to_sqlite(tmp_path):
     assert rows == [("x", "y")]
 
 
+def test_to_sqlite_closes_connection_on_error(tmp_path, monkeypatch):
+    table = _table([["x", "y"]])
+    out = str(tmp_path / "t.sqlite")
+    table.to_sqlite(out)
+
+    with closing(sqlite3.connect(out)) as conn:
+        monkeypatch.setattr(sqlite3, "connect", lambda path: conn)
+        with pytest.raises(ValueError, match="already exists"):
+            table.to_sqlite(out, if_exists="fail")
+
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            conn.cursor()
+
+
 @pytest.mark.parametrize("fmt", ["xlsx", "CSV", "md", None])
 def test_export_unknown_format(tmp_path, fmt):
     """An unknown format raises instead of writing nothing."""
@@ -154,6 +198,46 @@ def test_export_unknown_format(tmp_path, fmt):
     with pytest.raises(ValueError, match="Unknown export format"):
         tables.export(str(tmp_path / "out.xlsx"), f=fmt)
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("mode", ["a", "at", "a+"])
+def test_to_markdown_append_tables(tmp_path, mode):
+    out = tmp_path / "tables.md"
+    tables = [
+        _table({"City": ["Lima"], "Qty": [7]}),
+        _table({"Fruit": ["梨"], "Price": [4.5], "Lot": ["X42"]}),
+        _table({"Name": ["Zoë"], "Score": [8]}),
+    ]
+    expected = []
+    for table in tables:
+        table.to_markdown(out, mode=mode, index=False, floatfmt=".2f")
+        expected.append(table.df.to_markdown(index=False, floatfmt=".2f"))
+        assert out.read_text(encoding="utf-8") == "\n\n".join(expected)
+
+
+@pytest.mark.parametrize(
+    "prefix, separator",
+    [("", ""), ("表", "\n\n"), ("表\n", "\n"), ("表\n\n", ""), ("表\r\n\r\n", "")],
+)
+def test_to_markdown_append_after_text(tmp_path, prefix, separator):
+    out = tmp_path / "tables.md"
+    out.write_bytes(prefix.encode("utf-8"))
+    table = _table([["a", "b"]])
+    table.to_markdown(out, mode="a")
+    suffix = (separator + table.df.to_markdown()).replace("\n", os.linesep)
+    assert out.read_bytes() == (prefix + suffix).encode("utf-8")
+
+
+def test_to_markdown_overwrite_and_empty_append(tmp_path):
+    out = tmp_path / "tables.md"
+    out.write_bytes(b"existing")
+    table = _table([["a", "表"]])
+    table.to_markdown(out)
+    expected = table.df.to_markdown().replace("\n", os.linesep).encode("utf-8")
+    assert out.read_bytes() == expected
+
+    _table([]).to_markdown(out, mode="a", index=False)
+    assert out.read_bytes() == expected
 
 
 def test_to_json_writes_utf8(tmp_path, monkeypatch):
