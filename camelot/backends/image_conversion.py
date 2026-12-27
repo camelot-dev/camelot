@@ -1,6 +1,7 @@
 """Classes and functions for the ImageConversionBackend backends."""
 
 import inspect
+import os
 from typing import Any
 
 from .base import ConversionBackend
@@ -116,7 +117,7 @@ class ImageConversionBackend:
 
     def convert(
         self,
-        pdf_path: str,
+        pdf_path: str | os.PathLike[str],
         png_path: str,
         page: int = 1,
         password: str | None = None,
@@ -125,7 +126,7 @@ class ImageConversionBackend:
 
         Parameters
         ----------
-        pdf_path : str
+        pdf_path : str or os.PathLike
             Path where to read the pdf file.
         png_path : str
             Path where to save png file.
@@ -141,6 +142,7 @@ class ImageConversionBackend:
         type
             [description]
         """
+        pdf_path = os.fspath(pdf_path)
         try:
             self.backend.convert(
                 pdf_path,
@@ -176,7 +178,12 @@ class ImageConversionBackend:
             return {"password": password}
         return {}
 
-    def to_array(self, pdf_path: str, page: int = 1, password: str | None = None):
+    def to_array(
+        self,
+        pdf_path: str | os.PathLike[str],
+        page: int = 1,
+        password: str | None = None,
+    ):
         """Render a page to an in-memory BGR ndarray, skipping the PNG file.
 
         Uses the backend's native in-memory render (``to_array``) when it
@@ -186,6 +193,7 @@ class ImageConversionBackend:
         ``convert`` into a temp PNG and read it back, so behaviour is
         identical, just without the speed-up.
         """
+        pdf_path = os.fspath(pdf_path)
         if hasattr(self.backend, "to_array"):
             try:
                 return self.backend.to_array(
