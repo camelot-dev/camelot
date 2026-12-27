@@ -1082,7 +1082,7 @@ class Table:
         For kwargs, check :meth:`pandas.DataFrame.to_markdown`. The
         optional ``mode`` kwarg is consumed by the file-open call —
         passing ``mode="a"`` appends every successive call to the
-        same file rather than overwriting (#317).
+        same file, leaving a blank line between tables (#317).
 
         Parameters
         ----------
@@ -1096,6 +1096,18 @@ class Table:
         mode = kwargs.pop("mode", "w")
         md_string = self.df.to_markdown(**kwargs)
         with open(path, mode, encoding="utf-8") as f:
+            if "a" in mode and md_string and (size := os.fstat(f.fileno()).st_size):
+                # GFM needs a blank line between tables. Check just the last
+                # two line endings, which can each be a CRLF pair.
+                try:
+                    with open(path, "rb") as existing:
+                        existing.seek(max(0, size - 4))
+                        tail = existing.read(4).replace(b"\r\n", b"\n")
+                except PermissionError:
+                    # A write-only destination still supports append.
+                    tail = b""
+                if not tail.endswith(b"\n\n"):
+                    f.write("\n" if tail.endswith(b"\n") else "\n\n")
             f.write(md_string)
 
     def to_sqlite(self, path, **kwargs):
