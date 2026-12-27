@@ -18,6 +18,7 @@ import camelot
 from camelot.core import Table
 from camelot.utils import bbox_from_str
 from camelot.utils import bbox_intersection_area
+from camelot.utils import bboxes_overlap
 from camelot.utils import calculate_assignment_error
 from camelot.utils import compute_accuracy
 from camelot.utils import download_url
@@ -465,3 +466,26 @@ def test_parsed_accuracy_and_confidence_stay_in_range(testdir, flavor):
     for table in tables:
         assert 0 <= table.accuracy <= 100
         assert 0.0 <= table.confidence <= 1.0
+
+
+@pytest.mark.parametrize(
+    "bbox1, bbox2, expected",
+    [
+        # bbox2 sticks into bbox1
+        ((0, 0, 10, 10), (5, 5, 15, 15), True),
+        # bbox2 inside bbox1, and the other way round
+        ((0, 0, 10, 10), (2, 2, 8, 8), True),
+        ((2, 2, 8, 8), (0, 0, 10, 10), True),
+        # same box
+        ((0, 0, 10, 10), (0, 0, 10, 10), True),
+        # bbox2 is wider but shorter, the boxes form a cross
+        ((4, 0, 6, 10), (0, 4, 10, 6), True),
+        # apart, or only sharing an edge
+        ((0, 0, 10, 10), (20, 0, 30, 10), False),
+        ((0, 0, 10, 10), (0, 20, 10, 30), False),
+        ((0, 0, 10, 10), (10, 0, 20, 10), False),
+    ],
+)
+def test_bboxes_overlap(bbox1, bbox2, expected):
+    assert bboxes_overlap(bbox1, bbox2) is expected
+    assert bboxes_overlap(bbox2, bbox1) is expected
