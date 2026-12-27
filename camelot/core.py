@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 from collections.abc import Iterable
 from collections.abc import Iterator
+from contextlib import closing
 from operator import itemgetter
 from typing import Any
 from typing import TypedDict
@@ -1111,11 +1112,10 @@ class Table:
         """
         kw = {"if_exists": "replace", "index": False}
         kw.update(kwargs)
-        conn = sqlite3.connect(path)
         table_name = f"page-{self.page}-table-{self.order}"
-        self.df.to_sql(table_name, conn, **kw)
-        conn.commit()
-        conn.close()
+        with closing(sqlite3.connect(path)) as conn:
+            self.df.to_sql(table_name, conn, **kw)
+            conn.commit()
 
 
 def _stack_background_colors(

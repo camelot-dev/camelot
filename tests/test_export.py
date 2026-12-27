@@ -147,6 +147,20 @@ def test_table_to_sqlite(tmp_path):
     assert rows == [("x", "y")]
 
 
+def test_to_sqlite_closes_connection_on_error(tmp_path, monkeypatch):
+    table = _table([["x", "y"]])
+    out = str(tmp_path / "t.sqlite")
+    table.to_sqlite(out)
+
+    with closing(sqlite3.connect(out)) as conn:
+        monkeypatch.setattr(sqlite3, "connect", lambda path: conn)
+        with pytest.raises(ValueError, match="already exists"):
+            table.to_sqlite(out, if_exists="fail")
+
+        with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+            conn.cursor()
+
+
 @pytest.mark.parametrize("fmt", ["xlsx", "CSV", "md", None])
 def test_export_unknown_format(tmp_path, fmt):
     """An unknown format raises instead of writing nothing."""
