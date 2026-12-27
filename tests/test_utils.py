@@ -6,24 +6,31 @@ import http.server
 import os
 import threading
 import zlib
+from types import SimpleNamespace
 from unittest import mock
 
 import playa.miner as pm
 import pytest
 from playa.miner import LAParams
+from playa.miner import LTAnno
 from playa.miner import LTChar
 from playa.miner import LTTextBoxHorizontal
+from playa.miner import LTTextLine
 
 import camelot
 from camelot.core import Table
 from camelot.utils import bbox_from_str
+from camelot.utils import bbox_from_textlines
 from camelot.utils import bbox_intersection_area
+from camelot.utils import bboxes_overlap
 from camelot.utils import calculate_assignment_error
 from camelot.utils import compute_accuracy
 from camelot.utils import download_url
 from camelot.utils import flag_font_size
+from camelot.utils import get_rotation
 from camelot.utils import get_table_index
 from camelot.utils import image_bbox_to_pdf
+from camelot.utils import split_textline
 from tests.doubles import TextlineStub
 
 
@@ -76,6 +83,58 @@ def _chars(*runs):
 )
 def test_flag_font_size_keeps_reading_order(runs, expected, direction):
     assert flag_font_size(_chars(*runs), direction) == expected
+
+
+@pytest.mark.parametrize(
+    ("direction", "expected"),
+    [
+        ("horizontal", [(0, 0, "a"), (0, 1, "b")]),
+        ("vertical", [(0, 0, "a"), (1, 0, "b")]),
+    ],
+)
+def test_split_textline_keeps_text_in_merged_cell(direction, expected):
+    # "a" is in the first cell, "b" in a merged cell made of the other two
+    if direction == "horizontal":
+        table = Table([(0, 10), (10, 20), (20, 30)], [(10, 0)]).set_all_edges()
+        table.cells[0][1].right = table.cells[0][2].left = False
+        boxes = [(4, 4, 6, 6), (14, 4, 16, 6)]
+    else:
+        table = Table([(0, 10)], [(30, 20), (20, 10), (10, 0)]).set_all_edges()
+        table.cells[1][0].bottom = table.cells[2][0].top = False
+        boxes = [(4, 24, 6, 26), (4, 14, 6, 16)]
+
+    chars = _chars(("ab", 2))
+    for char, box in zip(chars, boxes, strict=True):
+        char.x0, char.y0, char.x1, char.y1 = box
+    textline = mock.MagicMock(spec=LTTextLine)
+    textline.is_empty.return_value = False
+    textline.bbox = bbox_from_textlines(chars)
+    textline._objs = chars
+
+    assert split_textline(table, textline, direction) == expected
+
+
+@pytest.mark.parametrize(
+    ("runs", "expected"),
+    [
+        ([("No.", 10), "\n", ("of HHs", 10)], "No.\nof HHs"),
+        ([("24.91", 10), ("2", 6), "\n"], "24.91<s>2</s>\n"),
+        ([("x", 10), ("2", 6), " ", ("m", 10)], "x<s>2</s> m"),
+        ([("Area", 10), (" ", 8), ("3", 6)], "Area <s>3</s>"),
+    ],
+)
+def test_flag_font_size_keeps_whitespace(runs, expected):
+    textline = []
+    for run in runs:
+        textline += [LTAnno(run)] if isinstance(run, str) else _chars(run)
+    assert flag_font_size(textline, "horizontal") == expected
+
+
+def test_flag_size_keeps_spaces_and_line_breaks(foo_pdf):
+    # foo.pdf has no super/subscripts, so flagging must not change any cell
+    plain = camelot.read_pdf(foo_pdf)
+    flagged = camelot.read_pdf(foo_pdf, flag_size=True)
+    assert flagged[0].data == plain[0].data
 
 
 # --- Coverage for camelot.utils helpers refactored in #718 -------------------
@@ -391,11 +450,29 @@ def test_download_url_decodes_the_content_encoding(testdir, encode, content_enco
     assert downloaded.startswith(b"%PDF-")
 
 
-def test_download_url_rejects_a_coding_it_did_not_ask_for():
-    """A server ignoring Accept-Encoding should say so, not write a bad PDF."""
+def test_download_url_rejects_a_coding_it_did_not_ask_for(tmp_path, monkeypatch):
+    """A server ignoring Accept-Encoding should say so without leaking a temp file."""
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
     with _serve_once(b"not really compressed", {"Content-Encoding": "br"}) as url:
         with pytest.raises(NotImplementedError, match="Content-Encoding"):
             download_url(url)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_scale_image_handles_empty_table_joints():
+    """scale_image should handle a table bbox that has no detected joints."""
+    from camelot.utils import scale_image
+
+    tables, v_segs, h_segs = scale_image(
+        {(10.0, 20.0, 50.0, 80.0): []},
+        [(10.0, 20.0, 10.0, 80.0)],
+        [(10.0, 20.0, 50.0, 20.0)],
+        (0.5, 0.5, 100.0),
+    )
+
+    assert tables == {(5.0, 40.0, 25.0, 10.0): {"joints": []}}
+    assert v_segs == [(5.0, 40.0, 5.0, 10.0)]
+    assert h_segs == [(5.0, 40.0, 25.0, 40.0)]
 
 
 def test_calculate_assignment_error_caps_unmatched_and_overflowing_text():
@@ -447,3 +524,39 @@ def test_parsed_accuracy_and_confidence_stay_in_range(testdir, flavor):
     for table in tables:
         assert 0 <= table.accuracy <= 100
         assert 0.0 <= table.confidence <= 1.0
+
+
+@pytest.mark.parametrize(
+    ("scale", "fontsize", "rotation"),
+    [(1, 12, ""), (-1, 12, "upside_down"), (-1, -12, ""), (1, -12, "upside_down")],
+)
+def test_get_rotation_upside_down(scale, fontsize, rotation):
+    """A negative font size turns the text just like a negative matrix."""
+    char = SimpleNamespace(
+        matrix=(scale, 0, 0, scale, 0, 0),
+        graphicstate=SimpleNamespace(fontsize=fontsize),
+    )
+    assert get_rotation([char], [], []) == rotation
+
+
+@pytest.mark.parametrize(
+    "bbox1, bbox2, expected",
+    [
+        # bbox2 sticks into bbox1
+        ((0, 0, 10, 10), (5, 5, 15, 15), True),
+        # bbox2 inside bbox1, and the other way round
+        ((0, 0, 10, 10), (2, 2, 8, 8), True),
+        ((2, 2, 8, 8), (0, 0, 10, 10), True),
+        # same box
+        ((0, 0, 10, 10), (0, 0, 10, 10), True),
+        # bbox2 is wider but shorter, the boxes form a cross
+        ((4, 0, 6, 10), (0, 4, 10, 6), True),
+        # apart, or only sharing an edge
+        ((0, 0, 10, 10), (20, 0, 30, 10), False),
+        ((0, 0, 10, 10), (0, 20, 10, 30), False),
+        ((0, 0, 10, 10), (10, 0, 20, 10), False),
+    ],
+)
+def test_bboxes_overlap(bbox1, bbox2, expected):
+    assert bboxes_overlap(bbox1, bbox2) is expected
+    assert bboxes_overlap(bbox2, bbox1) is expected

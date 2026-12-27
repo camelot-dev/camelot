@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import pypdfium2 as pdfium
 import pytest
 from pandas.testing import assert_frame_equal
 
@@ -363,6 +364,16 @@ def test_expand_pages_spec_strips_spaces_around_end():
     assert PDFHandler._expand_pages_spec("2 - end", 3) == [2, 3]
 
 
+def test_read_pdf_rejects_a_pdf_without_pages(tmp_path):
+    # The default page "1" used to fail inside playa with an IndexError.
+    filename = tmp_path / "empty.pdf"
+    doc = pdfium.PdfDocument.new()
+    doc.save(filename)
+    doc.close()
+    with pytest.raises(ValueError, match="Page 1 is out of range"):
+        camelot.read_pdf(str(filename))
+
+
 def test_read_pdf_rejects_page_zero(testdir):
     # Page 0 used to become index -1 and return the last page's tables.
     filename = os.path.join(testdir, "foo.pdf")
@@ -542,3 +553,21 @@ def test_overlapping_text_preserves_adjacent_cell(testdir):
         f"rows {list(missing.index)} are missing their Vers.-Nummer — "
         "text_in_bbox content-aware dedup regressed."
     )
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "network", "hybrid"])
+def test_upside_down_page(testdir, tmp_path, flavor):
+    """A page turned by 180 degrees gives the same table as the upright one."""
+    pdf = os.path.join(testdir, "background_lines_1.pdf")
+    turned = str(tmp_path / "turned.pdf")
+    doc = pdfium.PdfDocument(pdf)
+    doc[0].set_rotation(180)
+    doc.save(turned)
+    doc.close()
+
+    expected = camelot.read_pdf(pdf, flavor=flavor, extract_background_colors=True)
+    tables = camelot.read_pdf(turned, flavor=flavor, extract_background_colors=True)
+    assert len(tables) == len(expected)
+    for table, reference in zip(tables, expected, strict=True):
+        assert_frame_equal(table.df, reference.df)
+        assert_frame_equal(table.background_colors, reference.background_colors)

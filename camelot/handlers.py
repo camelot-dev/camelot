@@ -371,9 +371,12 @@ class PDFHandler:
             elif rotation == "anticlockwise":
                 # rotate 90 degrees
                 page.set_initial_ctm(page.space, page.rotate + 90)
+            elif rotation == "upside_down":
+                page.set_initial_ctm(page.space, page.rotate + 180)
             else:
                 raise AssertionError(
-                    f"rotation should be clockwise or anticlockwise, is {rotation}"
+                    "rotation should be clockwise, anticlockwise or upside_down,"
+                    f" is {rotation}"
                 )
             # now re-run layout analysis
             layout, dimensions = get_page_layout(page, **layout_kwargs)
@@ -437,10 +440,6 @@ class PDFHandler:
         # Default parser used by any page without a per_page override.
         parser_obj = PARSERS[flavor]
         parser = parser_obj(debug=self.debug, **kwargs)
-        if render_cache and hasattr(parser, "_render_cache"):
-            # Pre-rendered page images (page_no -> png path) from the
-            # flavor='auto' probe, so the parser skips re-rasterising them.
-            parser._render_cache = render_cache
 
         # Compute worker count up-front so we can pass it to playa.open(). The
         # old code also gated the parallel branch on len(self.pages) > 1, but
@@ -475,6 +474,14 @@ class PDFHandler:
                     if self._pages_cache is None:
                         self._pages_cache = self._resolve_pages(self._pages_spec, pdf)
                     pages = self._pages_cache
+                # The default "1" is not checked against the PDF when the spec
+                # is resolved, so a file without pages (a file that is not a
+                # PDF, for example) would fail inside playa with an IndexError.
+                if pages and max(pages) > len(pdf.pages):
+                    raise ValueError(
+                        f"Page {max(pages)} is out of range: pages are numbered "
+                        f"from 1 and this PDF has {len(pdf.pages)}"
+                    )
                 pages = [x - 1 for x in pages]
                 tables = pdf.pages[pages].map(
                     partial(
@@ -540,15 +547,24 @@ class PDFHandler:
         if not suppress_stdout:
             logger.info("Processing page %d", page_no)
         overrides = (per_page or {}).get(page_no)
+        page_kwargs = base_kwargs or {}
         if overrides:
-            page_flavor = overrides.get("flavor", flavor)
-            merged = dict(base_kwargs or {})
-            for k, v in overrides.items():
-                if k != "flavor":
-                    merged[k] = v
-            page_parser = PARSERS[page_flavor](debug=self.debug, **merged)
+            page_kwargs = {**page_kwargs, **overrides}
+            page_flavor = page_kwargs.pop("flavor", flavor)
+            page_parser = PARSERS[page_flavor](debug=self.debug, **page_kwargs)
         else:
             page_parser = parser
+
+        # The auto probe uses pdfium with fallback enabled. Reuse its image
+        # only when the selected page parser uses the same render settings.
+        if (
+            render_cache
+            and isinstance(page_parser, Lattice)
+            and page_kwargs.get("backend", "pdfium") == "pdfium"
+            and page_kwargs.get("use_fallback", True)
+        ):
+            page_parser._render_cache = render_cache
+
         layout, dimensions, images, chars, horizontal_text, vertical_text, rotation = (
             self._get_layout(page, **layout_kwargs)
         )
