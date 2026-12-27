@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import math
 import os
+import re
 import sqlite3
 import tempfile
 import zipfile
@@ -36,6 +37,11 @@ TABLE_AREA_PADDING = 10
 HORIZONTAL_ALIGNMENTS = ["left", "right", "middle"]
 VERTICAL_ALIGNMENTS = ["top", "bottom", "center"]
 ALL_ALIGNMENTS = HORIZONTAL_ALIGNMENTS + VERTICAL_ALIGNMENTS
+
+# characters that XML 1.0, and so an Excel workbook, can't contain
+_INVALID_XML_CHARS = re.compile(
+    "[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]"
+)
 
 
 class TextAlignment:
@@ -1054,7 +1060,7 @@ class Table:
         # Pandas prefers XlsxWriter when installed, but it cannot append sheets.
         engine = "openpyxl" if mode == "a" else None
         with pd.ExcelWriter(path, mode=mode, engine=engine) as writer:
-            self.df.to_excel(writer, sheet_name=sheet_name, **kw)
+            _write_excel_sheet(writer, self.df, sheet_name, **kw)
 
     def to_html(self, path, **kwargs):
         """Write Table(s) to an HTML file.
@@ -1128,6 +1134,26 @@ class Table:
         with closing(sqlite3.connect(path)) as conn:
             self.df.to_sql(table_name, conn, **kw)
             conn.commit()
+
+
+def _write_excel_sheet(
+    writer: pd.ExcelWriter, df: pd.DataFrame, sheet_name: str, **kwargs: Any
+) -> None:
+    """Write a frame to an Excel sheet, keeping its text as text.
+
+    Text that starts with ``=`` would become a formula. The characters that
+    XML doesn't allow, such as control characters from fonts without a
+    Unicode mapping, can't be stored in a workbook and are left out.
+    """
+    if writer.engine == "xlsxwriter":
+        writer.book.strings_to_formulas = False
+    df = df.replace(_INVALID_XML_CHARS, "", regex=True)
+    df.to_excel(writer, sheet_name=sheet_name, **kwargs)
+    if writer.engine == "openpyxl":
+        for row in writer.sheets[sheet_name].iter_rows():
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
 
 
 def _stack_background_colors(
@@ -1544,8 +1570,8 @@ class TableList:
                     sheet_name = f"page-{table.page}-table-{table.order}"
                     # Same defaults as Table.to_excel (#634): don't write
                     # pandas' positional row index and column header.
-                    table.df.to_excel(
-                        writer, sheet_name=sheet_name, index=False, header=False
+                    _write_excel_sheet(
+                        writer, table.df, sheet_name, index=False, header=False
                     )
                 writer.close()
             if compress:
