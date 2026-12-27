@@ -210,6 +210,18 @@ def test_lattice_narrow_column_gap(testdir):
     assert_frame_equal(df, tables[0].df)
 
 
+@pytest.mark.parametrize("split_text", [False, True])
+def test_lattice_narrow_column_gap_merged_cell(testdir, split_text):
+    """Text split at a ruling is kept when it ends inside a merged cell."""
+    df = pd.DataFrame(
+        [["Symbol A1", "Drain current", ""], ["Symbol B2", "Gate voltage", "Unit"]]
+    )
+
+    filename = os.path.join(testdir, "narrow_column_gap_merged_cell.pdf")
+    tables = camelot.read_pdf(filename, split_text=split_text)
+    assert_frame_equal(df, tables[0].df)
+
+
 @pytest.mark.parametrize("engine", ["combined", "raster"])
 def test_lattice_cropped_page(foo_pdf, tmp_path, engine):
     """The lines of a page with a CropBox line up with its text."""
