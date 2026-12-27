@@ -1,3 +1,4 @@
+import os
 import sqlite3
 import tempfile
 import zipfile
@@ -168,6 +169,46 @@ def test_export_unknown_format(tmp_path, fmt):
     with pytest.raises(ValueError, match="Unknown export format"):
         tables.export(str(tmp_path / "out.xlsx"), f=fmt)
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("mode", ["a", "at", "a+"])
+def test_to_markdown_append_tables(tmp_path, mode):
+    out = tmp_path / "tables.md"
+    tables = [
+        _table({"City": ["Lima"], "Qty": [7]}),
+        _table({"Fruit": ["梨"], "Price": [4.5], "Lot": ["X42"]}),
+        _table({"Name": ["Zoë"], "Score": [8]}),
+    ]
+    expected = []
+    for table in tables:
+        table.to_markdown(out, mode=mode, index=False, floatfmt=".2f")
+        expected.append(table.df.to_markdown(index=False, floatfmt=".2f"))
+        assert out.read_text(encoding="utf-8") == "\n\n".join(expected)
+
+
+@pytest.mark.parametrize(
+    "prefix, separator",
+    [("", ""), ("表", "\n\n"), ("表\n", "\n"), ("表\n\n", ""), ("表\r\n\r\n", "")],
+)
+def test_to_markdown_append_after_text(tmp_path, prefix, separator):
+    out = tmp_path / "tables.md"
+    out.write_bytes(prefix.encode("utf-8"))
+    table = _table([["a", "b"]])
+    table.to_markdown(out, mode="a")
+    suffix = (separator + table.df.to_markdown()).replace("\n", os.linesep)
+    assert out.read_bytes() == (prefix + suffix).encode("utf-8")
+
+
+def test_to_markdown_overwrite_and_empty_append(tmp_path):
+    out = tmp_path / "tables.md"
+    out.write_bytes(b"existing")
+    table = _table([["a", "表"]])
+    table.to_markdown(out)
+    expected = table.df.to_markdown().replace("\n", os.linesep).encode("utf-8")
+    assert out.read_bytes() == expected
+
+    _table([]).to_markdown(out, mode="a", index=False)
+    assert out.read_bytes() == expected
 
 
 def test_to_json_writes_utf8(tmp_path, monkeypatch):
