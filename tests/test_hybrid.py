@@ -4,6 +4,7 @@ import pandas as pd
 from pandas.testing import assert_frame_equal
 
 import camelot
+from camelot.parsers import Hybrid
 
 from .data import *
 
@@ -56,7 +57,8 @@ def test_hybrid_vertical_header(testdir):
 
 
 def test_hybrid_process_background(testdir):
-    df = pd.DataFrame(data_hybrid_process_background)
+    # The same table as lattice reads with the option.
+    df = pd.DataFrame(data_lattice_process_background)
 
     filename = os.path.join(testdir, "background_lines_1.pdf")
     tables = camelot.read_pdf(
@@ -224,3 +226,35 @@ def test_hybrid_merges_network_table_enclosing_lattice_table(testdir):
     assert len(tables) == 1
     assert tables[0].flavor == "lattice"
     assert tables[0].shape == (5, 2)
+
+
+def test_hybrid_forwards_lattice_options():
+    """The lattice half of the hybrid parser gets the lattice options."""
+    options = {
+        "process_background": True,
+        "line_scale": 40,
+        "copy_text": ["v"],
+        "shift_text": ["r"],
+        "line_tol": 3,
+        "joint_tol": 4,
+        "threshold_blocksize": 21,
+        "threshold_constant": -3,
+        "iterations": 1,
+        "erode_iterations": 1,
+        "resolution": 150,
+        "use_fallback": False,
+    }
+    parser = Hybrid(backend="poppler", **options)
+
+    for name, value in options.items():
+        assert getattr(parser.lattice_parser, name) == value
+    assert type(parser.lattice_parser.icb.backend).__name__ == "PopplerBackend"
+
+
+def test_hybrid_copy_text(testdir):
+    filename = os.path.join(testdir, "row_span_1.pdf")
+
+    plain = camelot.read_pdf(filename, flavor="hybrid")
+    copied = camelot.read_pdf(filename, flavor="hybrid", copy_text=["v"])
+
+    assert (copied[0].df == "").sum().sum() < (plain[0].df == "").sum().sum()
