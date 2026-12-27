@@ -875,6 +875,8 @@ class Network(TextBaseParser):
 
             tls_in_bbox = textlines_overlapping_bbox(bbox_body, textlines)
             if not tls_in_bbox:  # If there are no textlines in the bbox, break
+                if user_provided_bboxes:
+                    continue  # Other user-provided areas are left
                 break
 
             cols_boundaries = find_columns_boundaries(tls_in_bbox)
@@ -920,6 +922,7 @@ class Network(TextBaseParser):
                     user_provided_bboxes.pop(),
                     None,
                 )  # Return None for gaps_hv if using user bbox
+            return None, None  # Do not search outside the user bboxes
 
         text_network = TextNetworks()
         text_network.generate(textlines)

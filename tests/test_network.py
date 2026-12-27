@@ -83,6 +83,18 @@ def test_network_table_areas(testdir):
     tables = camelot.read_pdf(
         filename, flavor="network", table_areas=["320,500,573,335"]
     )
+    assert len(tables) == 1
+    assert_frame_equal(df, tables[0].df)
+
+
+def test_network_table_areas_with_empty_area(testdir):
+    df = pd.DataFrame(data_stream_table_areas)
+
+    filename = os.path.join(testdir, "tabula/us-007.pdf")
+    tables = camelot.read_pdf(
+        filename, flavor="network", table_areas=["320,500,573,335", "0,10,10,0"]
+    )
+    assert len(tables) == 1
     assert_frame_equal(df, tables[0].df)
 
 
@@ -179,18 +191,8 @@ def test_issue_585(testdir):
     assert len(tables) > 0
 
 
-@pytest.mark.xfail(
-    strict=False,
-    reason="Needs the gap-edge formula change planned in #619 split 3/3.",
-)
 def test_issue_585_network_flavor_with_table_areas(testdir):
-    """Network flavor on good_energy.pdf with explicit area should find exactly one table.
-
-    The reporter on #585 noted that the lattice flavor handled this
-    PDF correctly while network returned zero tables for the same
-    table_areas. This fixture pins the behaviour expected once the
-    network gap-formula correction lands.
-    """
+    """Network flavor on good_energy.pdf with explicit area should find exactly one table."""
     filename = os.path.join(testdir, "good_energy.pdf")
     tables = camelot.read_pdf(
         filename,
