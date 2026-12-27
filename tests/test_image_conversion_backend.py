@@ -3,6 +3,7 @@ from unittest.mock import Mock
 import pytest
 
 from camelot.backends import ImageConversionBackend
+from camelot.backends.poppler_backend import PopplerBackend
 from tests.doubles import GhostscriptBackendError
 from tests.doubles import GhostscriptBackendNoError
 from tests.doubles import PdfiumBackendError
@@ -79,3 +80,15 @@ def test_custom_backend_failure_is_not_swallowed():
 
     with pytest.raises(ValueError, match="Image conversion failed"):
         backend.convert("foo", "bar")
+
+
+def test_poppler_backend_passes_a_list_of_arguments(monkeypatch):
+    """On Linux and macOS, a single string would be the name of the program."""
+    check_output = Mock()
+    monkeypatch.setattr("shutil.which", lambda name, path=None: name)
+    monkeypatch.setattr("subprocess.check_output", check_output)
+
+    PopplerBackend().convert("my file.pdf", "page.png", page=3)
+
+    command = "pdftocairo -png -singlefile -r 300 -f 3 -l 3".split()
+    assert check_output.call_args.args == ([*command, "my file.pdf", "page"],)
