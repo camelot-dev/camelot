@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 import pandas as pd
+import pypdfium2 as pdfium
 import pytest
 from pandas.testing import assert_frame_equal
 
@@ -363,11 +364,14 @@ def test_expand_pages_spec_strips_spaces_around_end():
     assert PDFHandler._expand_pages_spec("2 - end", 3) == [2, 3]
 
 
-def test_read_pdf_rejects_a_file_that_is_not_a_pdf(testdir):
+def test_read_pdf_rejects_a_pdf_without_pages(tmp_path):
     # The default page "1" used to fail inside playa with an IndexError.
-    filename = os.path.join(testdir, "foo.csv")
+    filename = tmp_path / "empty.pdf"
+    doc = pdfium.PdfDocument.new()
+    doc.save(filename)
+    doc.close()
     with pytest.raises(ValueError, match="Page 1 is out of range"):
-        camelot.read_pdf(filename)
+        camelot.read_pdf(str(filename))
 
 
 def test_read_pdf_rejects_page_zero(testdir):
