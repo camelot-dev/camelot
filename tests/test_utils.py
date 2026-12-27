@@ -391,11 +391,29 @@ def test_download_url_decodes_the_content_encoding(testdir, encode, content_enco
     assert downloaded.startswith(b"%PDF-")
 
 
-def test_download_url_rejects_a_coding_it_did_not_ask_for():
-    """A server ignoring Accept-Encoding should say so, not write a bad PDF."""
+def test_download_url_rejects_a_coding_it_did_not_ask_for(tmp_path, monkeypatch):
+    """A server ignoring Accept-Encoding should say so without leaking a temp file."""
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
     with _serve_once(b"not really compressed", {"Content-Encoding": "br"}) as url:
         with pytest.raises(NotImplementedError, match="Content-Encoding"):
             download_url(url)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_scale_image_handles_empty_table_joints():
+    """scale_image should handle a table bbox that has no detected joints."""
+    from camelot.utils import scale_image
+
+    tables, v_segs, h_segs = scale_image(
+        {(10.0, 20.0, 50.0, 80.0): []},
+        [(10.0, 20.0, 10.0, 80.0)],
+        [(10.0, 20.0, 50.0, 20.0)],
+        (0.5, 0.5, 100.0),
+    )
+
+    assert tables == {(5.0, 40.0, 25.0, 10.0): {"joints": []}}
+    assert v_segs == [(5.0, 40.0, 5.0, 10.0)]
+    assert h_segs == [(5.0, 40.0, 25.0, 40.0)]
 
 
 def test_calculate_assignment_error_caps_unmatched_and_overflowing_text():
