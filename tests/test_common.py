@@ -477,6 +477,15 @@ def test_parsing_report_includes_confidence():
     assert t.confidence == 0.0
 
 
+@pytest.mark.parametrize("flavor", ["Stream", "Lattice"])
+def test_read_pdf_flavor_is_case_insensitive(foo_pdf, flavor):
+    """Excalibur rules use capitalized flavor names (#323)."""
+    expected = camelot.read_pdf(foo_pdf, flavor=flavor.lower())
+    tables = camelot.read_pdf(foo_pdf, flavor=flavor)
+    assert tables[0].flavor == flavor.lower()
+    assert_frame_equal(tables[0].df, expected[0].df)
+
+
 def test_auto_flavor_warns_and_extracts(testdir):
     """flavor='auto' picks one of the supported flavors, warns, and parses."""
     import re
