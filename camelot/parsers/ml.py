@@ -684,7 +684,8 @@ class MachineLearning(BaseParser):
         from PIL import Image
 
         image_bgr = undo_rotation(
-            self.icb.to_array(self.filename, self.page), self.rotation
+            self.icb.to_array(self.filename, self.page, password=self.password),
+            self.rotation,
         )
         img_h, img_w = image_bgr.shape[0], image_bgr.shape[1]
         self._image_rgb = Image.fromarray(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB))

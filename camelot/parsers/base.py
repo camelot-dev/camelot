@@ -83,9 +83,12 @@ class BaseParser:
         vertical_text,
         rotation,
         layout_kwargs,
+        password=None,
     ):
         """Prepare the page for parsing."""
         self.filename = filename
+        #: Password of an encrypted document, needed to rasterise its pages.
+        self.password = password
         self.layout_kwargs = layout_kwargs
         self.layout = layout
         self.dimensions = dimensions

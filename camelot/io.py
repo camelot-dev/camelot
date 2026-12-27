@@ -48,7 +48,10 @@ def _detect_flavor(filepath, password=None, page=1, png_path=None):
         # has no `resolution` kwarg — passing one raised TypeError that the
         # except below silently swallowed, so 'auto' always fell back to
         # 'network'. (#auto-flavor regression)
-        ImageConversionBackend().convert(str(filepath), target_png, page=page)
+        # Only pass a password when there is one, so an unencrypted probe
+        # calls convert() exactly as before.
+        extra = {"password": password} if password else {}
+        ImageConversionBackend().convert(str(filepath), target_png, page=page, **extra)
         if not os.path.exists(target_png):
             return None
         _, threshold = adaptive_threshold(target_png, process_background=False)

@@ -481,7 +481,9 @@ class Lattice(BaseParser):
             # round-trip (#40). Plotting renders its own image separately, so
             # nothing downstream needs this on disk.
             self.image_path = None
-            image_input = self.icb.to_array(self.filename, self.page)
+            image_input = self.icb.to_array(
+                self.filename, self.page, password=self.password
+            )
 
         self.pdf_image, self.threshold = adaptive_threshold(
             image_input,
