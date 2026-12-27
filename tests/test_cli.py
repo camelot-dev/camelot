@@ -454,3 +454,21 @@ def test_cli_default_margins_match_get_page_layout(flavor, testdir):
         layout_kwargs = read_pdf.call_args.kwargs["layout_kwargs"]
         for name, value in layout_kwargs.items():
             assert value == defaults[name].default
+
+
+@pytest.mark.parametrize("flavor", ["stream", "hybrid", "network"])
+def test_cli_default_edge_tol_matches_parser(flavor, testdir, tmp_path):
+    """Omitting --edge_tol must give the same tables as omitting edge_tol."""
+    import inspect
+
+    from camelot.handlers import PARSERS
+
+    default = inspect.signature(PARSERS[flavor]).parameters["edge_tol"].default
+    infile = os.path.join(testdir, "foo.pdf")
+    outfile = str(tmp_path / "foo.csv")
+    with mock.patch("camelot.cli.read_pdf") as read_pdf:
+        read_pdf.return_value = mock.MagicMock(n=0)
+        for args, expected in (([], default), (["--edge_tol", "500"], 500)):
+            result = CliRunner().invoke(cli, [flavor, *args, "-o", outfile, infile])
+            assert result.exit_code == 0, result.output
+            assert read_pdf.call_args.kwargs["edge_tol"] == expected

@@ -809,8 +809,9 @@ class Network(TextBaseParser):
     strip_text : str, optional (default: '')
         Characters that should be stripped from a string before
         assigning it to a cell.
-    edge_tol : int, optional (default: 50)
+    edge_tol : int, optional (default: None)
         Tolerance parameter for extending textedges vertically.
+        Estimated from the spacing of the text when None.
     row_tol : int, optional (default: 2)
         Tolerance parameter used to combine text vertically,
         to generate rows.

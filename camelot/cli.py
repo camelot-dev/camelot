@@ -524,8 +524,9 @@ def stream(c, *args, **kwargs):
 @click.option(
     "-e",
     "--edge_tol",
-    default=50,
-    help="Tolerance parameter for extending textedges vertically.",
+    type=int,
+    help="Tolerance parameter for extending textedges vertically."
+    " Estimated from the spacing of the text when omitted.",
 )
 @click.option(
     "-r",
@@ -674,8 +675,9 @@ def hybrid(c, *args, **kwargs):
 @click.option(
     "-e",
     "--edge_tol",
-    default=50,
-    help="Tolerance parameter for extending textedges vertically.",
+    type=int,
+    help="Tolerance parameter for extending textedges vertically."
+    " Estimated from the spacing of the text when omitted.",
 )
 @click.option(
     "-r",
