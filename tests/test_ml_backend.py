@@ -10,14 +10,17 @@ separately once the [ml] extra is installed.
 import builtins
 import copy
 import importlib.util
+import os
 import sys
 import types
 from dataclasses import dataclass
 
+import pypdfium2 as pdfium
 import pytest
 from pandas.testing import assert_frame_equal
 from PIL import Image
 
+import camelot
 import camelot.parsers.ml as ml
 from camelot.core import Table
 from camelot.parsers.ml import DetectedObject
@@ -27,6 +30,7 @@ from camelot.parsers.ml import apply_spans
 from camelot.parsers.ml import grid_to_pdf_cols_rows
 from camelot.parsers.ml import lynxtsr_to_grid
 from camelot.parsers.ml import objects_to_grid
+from camelot.utils import scale_pdf
 
 _HAS_TORCH = importlib.util.find_spec("torch") is not None
 
@@ -122,6 +126,39 @@ def test_table_areas_map_to_image_top_left_and_bottom_right(area):
     parser = MachineLearning(table_areas=[area])
     parser._image_scalers = (2.0, 2.0, 800.0)  # 2 px per point, 800 pt page
     assert parser._detect_table_regions() == [(200, 200, 600, 600)]
+
+
+# --------------------------------------------------------------------------- #
+# page image
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    "name", ["foo.pdf", "clockwise_table_1.pdf", "anticlockwise_table_1.pdf"]
+)
+@pytest.mark.parametrize("turn", [0, 180])
+def test_page_image_has_the_rotation_of_the_text(
+    testdir, tmp_path, monkeypatch, name, turn
+):
+    """The text of a rotated page lies on dark pixels of the image the model gets."""
+    pdf = str(tmp_path / "turned.pdf")
+    doc = pdfium.PdfDocument(os.path.join(testdir, name))
+    doc[0].set_rotation(turn)
+    doc.save(pdf)
+    doc.close()
+    dark = []
+
+    def extract(parser):
+        parser._render()
+        for line in parser.horizontal_text:
+            if not line.get_text().strip():
+                continue
+            box = scale_pdf((line.x0, line.y1, line.x1, line.y0), parser._image_scalers)
+            dark.append(parser._image_rgb.convert("L").crop(box).getextrema()[0] < 128)
+        return []
+
+    monkeypatch.setattr(MachineLearning, "extract_tables", extract)
+    camelot.read_pdf(pdf, flavor="ml")
+    assert dark
+    assert all(dark)
 
 
 # --------------------------------------------------------------------------- #

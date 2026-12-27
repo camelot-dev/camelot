@@ -40,6 +40,7 @@ from dataclasses import fields
 from dataclasses import is_dataclass
 
 from ..backends import ImageConversionBackend
+from ..image_processing import undo_rotation
 from ..utils import bbox_from_str
 from ..utils import scale
 from ..utils import scale_pdf
@@ -682,7 +683,9 @@ class MachineLearning(BaseParser):
         import cv2
         from PIL import Image
 
-        image_bgr = self.icb.to_array(self.filename, self.page)
+        image_bgr = undo_rotation(
+            self.icb.to_array(self.filename, self.page), self.rotation
+        )
         img_h, img_w = image_bgr.shape[0], image_bgr.shape[1]
         self._image_rgb = Image.fromarray(cv2.cvtColor(image_bgr, cv2.COLOR_BGR2RGB))
         self._ocr_cache = None  # OCR is per-page; clear any previous page's words

@@ -371,9 +371,12 @@ class PDFHandler:
             elif rotation == "anticlockwise":
                 # rotate 90 degrees
                 page.set_initial_ctm(page.space, page.rotate + 90)
+            elif rotation == "upside_down":
+                page.set_initial_ctm(page.space, page.rotate + 180)
             else:
                 raise AssertionError(
-                    f"rotation should be clockwise or anticlockwise, is {rotation}"
+                    "rotation should be clockwise, anticlockwise or upside_down,"
+                    f" is {rotation}"
                 )
             # now re-run layout analysis
             layout, dimensions = get_page_layout(page, **layout_kwargs)
