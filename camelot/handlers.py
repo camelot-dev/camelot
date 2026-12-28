@@ -82,7 +82,11 @@ def _consume_filelike_to_bytes(filepath: IO[bytes]) -> bytes:
     """
     tell = getattr(filepath, "tell", None)
     seek = getattr(filepath, "seek", None)
-    pos = tell() if callable(tell) else None
+    try:
+        pos = tell() if callable(tell) else None
+    except (OSError, ValueError):
+        # Pipes and other forward-only streams cannot report a position.
+        pos = None
     if callable(seek):
         try:
             seek(0)

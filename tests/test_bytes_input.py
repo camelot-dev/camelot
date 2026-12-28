@@ -22,6 +22,24 @@ def test_read_pdf_from_bytesio(testdir):
     assert len(tables) == 1
 
 
+def test_read_pdf_from_non_seekable_binary_stream(foo_pdf):
+    """Forward-only streams are readable even when tell() is unsupported."""
+    with open(foo_pdf, "rb") as source:
+
+        class ForwardOnly(io.RawIOBase):
+            def readable(self):
+                return True
+
+            def readinto(self, buffer):
+                return source.readinto(buffer)
+
+        with io.BufferedReader(ForwardOnly()) as stream:
+            tables = camelot.read_pdf(stream, flavor="lattice")
+
+    assert len(tables) == 1
+    assert tables[0].df.iat[0, 3] == "Percent Fuel Savings"
+
+
 def test_read_pdf_from_open_file_handle(testdir):
     src = os.path.join(testdir, "foo.pdf")
     with open(src, "rb") as fh:

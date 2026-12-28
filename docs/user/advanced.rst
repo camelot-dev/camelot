@@ -612,7 +612,7 @@ Beyond filesystem paths and URLs, :meth:`read_pdf() <camelot.read_pdf>` accepts 
     >>> resp = requests.get('https://example.org/doc.pdf')
     >>> camelot.read_pdf(io.BytesIO(resp.content))
 
-Camelot writes the bytes to a temporary file once internally (so the Lattice OpenCV image-conversion backend keeps working unchanged) and removes the temp file when the handler is closed. For file-like inputs the read position is preserved so the caller can keep using the same stream afterwards.
+Camelot writes the bytes to a temporary file once internally (so the Lattice OpenCV image-conversion backend keeps working unchanged) and removes the temp file when the handler is closed. For seekable file-like inputs, the read position is restored afterwards. Non-seekable inputs, such as pipes, are consumed from their current position and must still contain the complete PDF.
 
 Log per-page progress on large PDFs
 -----------------------------------
