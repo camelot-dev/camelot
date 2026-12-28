@@ -338,8 +338,14 @@ class Lattice(BaseParser):
         continuation that landed alone on the next page (#689), not
         noise. ``stack_contiguous`` cannot stitch a row the page never
         emitted, so keep it even at the 90 % whitespace gate.
+
+        Rulings closer together than ``line_tol`` (a thick bar, hatching)
+        merge into a single line, which leaves no row or no column. There
+        is no cell to be empty then, so whitespace does not reject it (#200).
         """
         shape = getattr(table, "shape", None)
+        if shape is not None and 0 in shape:
+            return True
         if (
             shape is not None
             and len(shape) >= 1
