@@ -32,6 +32,8 @@ class PopplerBackend(ConversionBackend):
             Path where to read the pdf file.
         png_path : str
             Path where to save png file.
+        resolution : int, optional
+            Resolution of the image in dots per inch, by default 300
         page: int, optional
             Single page to convert.
 
@@ -53,6 +55,8 @@ class PopplerBackend(ConversionBackend):
             pdftopng_executable,
             "-png",
             "-singlefile",
+            "-r",
+            str(resolution),
             "-f",
             str(page),
             "-l",
@@ -63,7 +67,7 @@ class PopplerBackend(ConversionBackend):
 
         try:
             subprocess.check_output(  # noqa: S603 - fixed argv (no shell), trusted pdftoppm
-                " ".join(pdftopng_command),
+                pdftopng_command,
                 stderr=subprocess.STDOUT,
                 shell=False,
             )

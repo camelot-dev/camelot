@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 
 import pytest
@@ -8,8 +9,9 @@ skip_on_windows = pytest.mark.skipif(
     reason="Ghostscript not installed in Windows test environment",
 )
 
-skip_pdftopng = pytest.mark.skip(
-    reason="Ghostscript not installed in Windows test environment",
+skip_pdftopng = pytest.mark.skipif(
+    shutil.which("pdftocairo") is None,
+    reason="pdftocairo (poppler-utils) not installed",
 )
 
 
