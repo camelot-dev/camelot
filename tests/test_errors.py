@@ -13,13 +13,14 @@ from camelot.utils import is_url
 from tests.conftest import skip_on_windows
 
 
-def test_unknown_flavor(foo_pdf):
+@pytest.mark.parametrize("flavor", ["chocolate", None])
+def test_unknown_flavor(foo_pdf, flavor):
     message = (
         "Unknown flavor specified."
         " Use either 'lattice', 'stream', 'network', 'hybrid', 'ml' or 'auto'"
     )
     with pytest.raises(NotImplementedError, match=message):
-        camelot.read_pdf(foo_pdf, flavor="chocolate")
+        camelot.read_pdf(foo_pdf, flavor=flavor)
 
 
 def test_input_kwargs(foo_pdf):

@@ -592,6 +592,8 @@ Here pages 1 and 3 use ``flavor='stream'`` with ``split_text=True``. Page 2 uses
 
 The ``per_page`` keys are 1-indexed page numbers (int or str). The values are dicts of any kwarg otherwise valid for :meth:`read_pdf() <camelot.read_pdf>`, including a per-page ``flavor``. Unknown kwargs and unknown flavors raise the same errors as if they were passed globally, named by their offending page.
 
+Flavor names are case-insensitive in ``read_pdf``. For example, you can use Excalibur's ``'Stream'`` spelling in either ``flavor='Stream'`` or ``per_page={2: {'flavor': 'Stream'}}``.
+
 Reading PDFs from memory
 ------------------------
 

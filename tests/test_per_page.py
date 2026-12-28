@@ -52,9 +52,17 @@ def test_per_page_invalid_kwarg_rejected(foo_pdf):
         )
 
 
-def test_per_page_invalid_flavor_rejected(foo_pdf):
+def test_per_page_flavor_is_case_insensitive(foo_pdf):
+    per_page = {"1": {"flavor": "StReAm"}}
+    tables = camelot.read_pdf(foo_pdf, per_page=per_page)
+    assert tables[0].flavor == "stream"
+    assert per_page["1"]["flavor"] == "StReAm"
+
+
+@pytest.mark.parametrize("flavor", ["chocolate", None])
+def test_per_page_invalid_flavor_rejected(foo_pdf, flavor):
     with pytest.raises(NotImplementedError, match="not one of"):
-        camelot.read_pdf(foo_pdf, per_page={1: {"flavor": "chocolate"}})
+        camelot.read_pdf(foo_pdf, per_page={1: {"flavor": flavor}})
 
 
 def test_per_page_auto_flavor_rejected(foo_pdf):

@@ -107,7 +107,10 @@ def _normalize_per_page(per_page):
             raise ValueError(
                 f"per_page[{k!r}] must be a dict of kwargs, got {type(v).__name__}"
             )
-        per_page_norm[page_no] = dict(v)
+        overrides = dict(v)
+        if isinstance(overrides.get("flavor"), str):
+            overrides["flavor"] = overrides["flavor"].lower()
+        per_page_norm[page_no] = overrides
     return per_page_norm
 
 
@@ -172,7 +175,8 @@ def read_pdf(
         ``table.background_colors`` DataFrame has the same rows and columns
         as ``table.df``. This renders pages even for text-only parsers.
     flavor : str (default: 'lattice')
-        The parsing method to use. Valid values:
+        The parsing method to use. Names are case-insensitive, including
+        in ``per_page`` overrides. Valid values:
 
         - ``'lattice'`` (default): line-ruled tables.
         - ``'stream'``: borderless tables with whitespace-separated columns.
@@ -380,6 +384,8 @@ def read_pdf(
     """
     if layout_kwargs is None:
         layout_kwargs = {}
+    if isinstance(flavor, str):
+        flavor = flavor.lower()
     if flavor not in ["lattice", "stream", "network", "hybrid", "ml", "auto"]:
         raise NotImplementedError(
             "Unknown flavor specified."
