@@ -4,6 +4,7 @@ import contextlib
 import gzip
 import http.server
 import os
+import random
 import threading
 import zlib
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from playa.miner import LTTextLine
 
 import camelot
 from camelot.core import Table
+from camelot.utils import _text_in_bbox_loop
 from camelot.utils import bbox_from_str
 from camelot.utils import bbox_from_textlines
 from camelot.utils import bbox_intersection_area
@@ -31,6 +33,7 @@ from camelot.utils import get_rotation
 from camelot.utils import get_table_index
 from camelot.utils import image_bbox_to_pdf
 from camelot.utils import split_textline
+from camelot.utils import text_in_bbox
 from tests.doubles import TextlineStub
 
 
@@ -211,6 +214,32 @@ def test_text_in_bbox_filters_and_discards_overlaps():
 
     # Empty input — empty output, no crash.
     assert text_in_bbox((0, 0, 100, 100), []) == []
+
+
+@pytest.mark.parametrize("offset", [0, 0.3])
+def test_text_in_bbox_keeps_one_copy_of_text_drawn_twice(offset):
+    """Text drawn twice to look bold has two copies of the same width."""
+    first = TextlineStub(10, 10, 60, 20, "Name")
+    second = TextlineStub(10 + offset, 10, 60 + offset, 20, "Name")
+    assert text_in_bbox((0, 0, 200, 50), [first, second]) == [second]
+
+
+def test_text_in_bbox_keeps_repeated_glyphs_without_width():
+    """Glyphs without width share a place, but the same one twice is no copy."""
+    lines = [TextlineStub(10, 10, 10, 20, "m") for _ in range(2)]
+    assert text_in_bbox((0, 0, 200, 50), lines) == lines
+
+
+def test_text_in_bbox_agrees_with_loop():
+    """The NumPy pass and the loop for crowded boxes keep the same text."""
+    rng = random.Random(0)  # noqa: S311
+    for _ in range(300):
+        lines = []
+        for _ in range(rng.randint(2, 12)):
+            x, y = rng.randint(0, 4), rng.randint(0, 4)
+            width, height = rng.randint(1, 6), rng.randint(1, 3)
+            lines.append(TextlineStub(x, y, x + width, y + height, rng.choice("ab")))
+        assert text_in_bbox((0, 0, 50, 50), lines) == _text_in_bbox_loop(lines)
 
 
 # --- Coverage for #733: get_table_index NumPy / bisect refactor -------------

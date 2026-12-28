@@ -872,8 +872,12 @@ def text_in_bbox(bbox, text):
     # B is longer than A: widths[j] > widths[i]  (rows = i, cols = j).
     b_longer = widths[None, :] > widths[:, None]
 
-    # Bbox-level discard candidates: A is >80%-contained in a longer B.
-    discard_candidate = (frac > 0.8) & b_longer
+    # Text drawn twice, for example to look bold, has two boxes of the same
+    # width. Boxes without an area can't tell copies from separate glyphs.
+    same_width = (widths[None, :] == widths[:, None]) & (ba_areas[:, None] > 0)
+
+    # Bbox-level discard candidates: A is >80%-contained in B.
+    discard_candidate = (frac > 0.8) & (b_longer | same_width)
 
     # Content check (#288, #625): only discard A when the offending B
     # actually contains A's text — otherwise we drop adjacent-cell
@@ -886,7 +890,9 @@ def text_in_bbox(bbox, text):
         for i in candidate_rows:
             ai_text = texts[i]
             for j in np.flatnonzero(discard_candidate[i]).tolist():
-                if _is_textual_duplicate(ai_text, texts[j]):
+                # Skip a B that is already gone, or two copies of the same
+                # width would discard each other.
+                if keep[j] and _is_textual_duplicate(ai_text, texts[j]):
                     keep[i] = False
                     break
 
