@@ -672,10 +672,8 @@ class Table:
             [description]
         """
         if self.page == other.page:
-            if self.order < other.order:
-                return True
-        if self.page < other.page:
-            return True
+            return self.order < other.order
+        return self.page < other.page
 
     @property
     def data(self):

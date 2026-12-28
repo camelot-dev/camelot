@@ -303,6 +303,26 @@ def test_table_order():
     ]
 
 
+def test_table_less_than_returns_false_when_not_earlier():
+    def _make_table(page, order):
+        table = Table([], [])
+        table.page = page
+        table.order = order
+        return table
+
+    earlier = _make_table(1, 1)
+    later_page = _make_table(2, 1)
+    later_order = _make_table(1, 2)
+
+    assert (earlier < later_page) is True
+    assert (earlier < later_order) is True
+    assert (later_page < earlier) is False
+    assert (later_order < earlier) is False
+    assert (earlier < earlier) is False
+    assert (later_page > earlier) is True
+    assert (earlier > later_page) is False
+
+
 def test_handler_pages_generator(testdir):
     filename = os.path.join(testdir, "foo.pdf")
 
