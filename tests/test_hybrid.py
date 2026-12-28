@@ -82,6 +82,7 @@ def test_hybrid_table_areas(testdir):
     tables = camelot.read_pdf(
         filename, flavor="hybrid", table_areas=["320,500,573,335"]
     )
+    assert len(tables) == 1
     assert_frame_equal(df, tables[0].df)
 
 
