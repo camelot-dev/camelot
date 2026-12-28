@@ -135,6 +135,9 @@ class Hybrid(BaseParser):
             # its lattice half with 'raster', 'combined' (raster + PDF vector
             # lines, #763) or the render-free 'vector' engine (#39).
             engine=engine,
+            # The other lattice options, such as ``copy_text``,
+            # ``process_background``, ``line_scale`` and ``backend``.
+            **kwargs,
         )
 
     def prepare_page_parse(
