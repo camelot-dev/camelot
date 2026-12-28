@@ -240,6 +240,49 @@ def test_to_markdown_overwrite_and_empty_append(tmp_path):
     assert out.read_bytes() == expected
 
 
+@pytest.mark.parametrize("kwargs", [{}, {"index": False}, {"tablefmt": "github"}])
+def test_to_markdown_keeps_text(tmp_path, kwargs):
+    # Text that looks like a number was rewritten, and a line break in a cell
+    # started a new row.
+    out = tmp_path / "out.md"
+    data = [["1234567.89", "3.30", "c\nd"], ["12E4", "4.50", "e"]]
+    _table(data).to_markdown(out, **kwargs)
+    rows = [line.split("|")[-4:-1] for line in out.read_text("utf-8").splitlines()]
+    assert [[cell.strip() for cell in row] for row in rows[2:]] == [
+        ["1234567.89", "3.30", "c<br>d"],
+        ["12E4", "4.50", "e"],
+    ]
+
+
+def test_to_markdown_escapes_pipes(tmp_path):
+    out = tmp_path / "out.md"
+    _table([["a|b", "c"]]).to_markdown(out)
+    assert r"| a\|b | c " in out.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({"floatfmt": ".1f"}, "1234567.9"),
+        ({"disable_numparse": False}, "1.23457e+06"),
+        ({"tablefmt": "grid"}, "| d "),
+    ],
+)
+def test_to_markdown_user_options(tmp_path, kwargs, expected):
+    out = tmp_path / "out.md"
+    _table([["1234567.891", "c\nd"]]).to_markdown(out, index=False, **kwargs)
+    assert expected in out.read_text(encoding="utf-8")
+
+
+def test_to_html_keeps_line_breaks(tmp_path):
+    # A line break was written as the two characters "\n".
+    out = tmp_path / "out.html"
+    _table([["a\nb", "c & d"]]).to_html(out)
+    html = out.read_text(encoding="utf-8")
+    assert "<td>a\nb</td>" in html
+    assert "<td>c &amp; d</td>" in html
+
+
 def test_to_json_writes_utf8(tmp_path, monkeypatch):
     # With force_ascii=False the text is written as is, so the encoding must not
     # depend on the locale, such as cp1252 on Windows.

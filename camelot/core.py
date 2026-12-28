@@ -20,6 +20,7 @@ from typing import Unpack
 import cv2
 import numpy as np
 import pandas as pd
+from pandas.api.types import is_string_dtype
 
 from .backends import ImageConversionBackend
 from .image_processing import undo_rotation
@@ -1079,6 +1080,10 @@ class Table:
 
         """
         mode = kwargs.pop("mode", "w")
+        # By default, pandas writes a line break as the two characters "\n".
+        kwargs.setdefault(
+            "formatters", [str if is_string_dtype(t) else None for t in self.df.dtypes]
+        )
         html_string = self.df.to_html(**kwargs)
         with open(path, mode, encoding="utf-8") as f:
             f.write(html_string)
@@ -1101,7 +1106,18 @@ class Table:
 
         """
         mode = kwargs.pop("mode", "w")
-        md_string = self.df.to_markdown(**kwargs)
+        df = self.df
+        if kwargs.get("tablefmt", "pipe") in ("pipe", "github"):
+            # In a cell, a line break would start a new row and a pipe a new column.
+            df = df.replace(regex={"\n": "<br>", r"\|": r"\\|"})
+        if len(df) and not kwargs.keys() & {"disable_numparse", "floatfmt", "intfmt"}:
+            # By default, tabulate reads text as numbers and rewrites it: "3.30"
+            # becomes 3.3 and "1234567.89" becomes 1.23457e+06.
+            first = 1 if kwargs.get("index", True) else 0
+            kwargs["disable_numparse"] = [
+                i for i, t in enumerate(df.dtypes, first) if is_string_dtype(t)
+            ]
+        md_string = df.to_markdown(**kwargs)
         with open(path, mode, encoding="utf-8") as f:
             if "a" in mode and md_string and (size := os.fstat(f.fileno()).st_size):
                 # GFM needs a blank line between tables. Check just the last
