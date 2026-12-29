@@ -295,6 +295,26 @@ def test_ml_use_ocr_modes():
     assert auto._use_ocr() is False
 
 
+def test_ml_ocr_options_are_page_local(monkeypatch):
+    """A scanned page must not disable glyph handling on the next text page."""
+    parser = MachineLearning(ocr="auto", split_text=True, flag_size=True)
+    monkeypatch.setattr(parser, "_load_models", lambda: None)
+    monkeypatch.setattr(parser, "_render", lambda: None)
+    options = []
+
+    def detect():
+        options.append((parser.split_text, parser.flag_size))
+        return []
+
+    monkeypatch.setattr(parser, "_detect_table_regions", detect)
+    parser.horizontal_text = []
+    with pytest.warns(UserWarning, match="ignoring them for this page"):
+        parser.extract_tables()
+    parser.horizontal_text = [object()]
+    parser.extract_tables()
+    assert options == [(False, False), (True, True)]
+
+
 def test_ml_document_has_no_text_defers_to_ocr():
     # With OCR available a text-less page is processed, not skipped.
     ocr_on = MachineLearning(ocr=True)
