@@ -138,14 +138,22 @@ def test_excel_keeps_text_as_text(tmp_path, engine, method):
     # XlsxWriter drops links over Excel's URL limit, even when the text fits.
     url = "https://example.org/"
     long_url = url + "x" * 2100
-    table = _table([["=1+1", "= see note"], ["a\x02b\ufffe", "c\nd"], [url, long_url]])
+    # Openpyxl recognizes literal error names as Excel errors.
+    table = _table(
+        [
+            ["=1+1", "= see note"],
+            ["a\x02b\ufffe", "c\nd"],
+            [url, long_url],
+            ["#DIV/0!", "#N/A"],
+        ]
+    )
     with pd.option_context("io.excel.xlsx.writer", engine):
         if method == "to_excel":
             table.to_excel(str(out))
         else:
             TableList([table]).export(str(out), f="excel")
     cells = [cell for row in load_workbook(out).worksheets[0] for cell in row]
-    expected = ["=1+1", "= see note", "ab", "c\nd", url, long_url]
+    expected = ["=1+1", "= see note", "ab", "c\nd", url, long_url, "#DIV/0!", "#N/A"]
     assert [cell.value for cell in cells] == expected
     assert all(cell.hyperlink is None for cell in cells)
     assert {cell.data_type for cell in cells} == {"s"}
