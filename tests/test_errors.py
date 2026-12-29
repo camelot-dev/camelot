@@ -120,9 +120,10 @@ def test_stream_no_tables_in_area(testdir):
 HELVETICA = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
 
 
-def _pdf_with_text(tmp_path, width, height, x, y, text, font=HELVETICA):
+def _pdf_with_text(tmp_path, width, height, x, y, text, font=HELVETICA, lines=()):
     """A one-page PDF that has `text` at (x, y), written with Helvetica."""
-    content = f"BT /F1 12 Tf {x} {y} Td ({text}) Tj ET".encode()
+    rulings = "".join(f"{x0} {y0} m {x1} {y1} l " for x0, y0, x1, y1 in lines)
+    content = f"0.4 w {rulings}S BT /F1 12 Tf {x} {y} Td ({text}) Tj ET".encode()
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -186,6 +187,17 @@ def test_stream_text_without_width(tmp_path):
         tables = camelot.read_pdf(filename, flavor="stream")
     assert len(tables) == 1
     assert "".join(tables[0].df[0][0].split()) == "Loremipsum"
+
+
+@pytest.mark.parametrize("direction", ["horizontal", "vertical"])
+def test_lattice_rulings_closer_than_line_tol(tmp_path, direction):
+    """Rulings that merge into one line leave no row or no column (#200)."""
+    lines = [(100, y, 250, y) for y in (100, 101.5, 103, 104.5)]
+    lines += [(x, 100, x, 104.5) for x in (100, 150, 200, 250)]
+    if direction == "vertical":
+        lines = [(y0, x0, y1, x1) for x0, y0, x1, y1 in lines]
+    filename = _pdf_with_text(tmp_path, 300, 300, 20, 20, "Text", lines=lines)
+    assert len(camelot.read_pdf(filename, flavor="lattice")) == 0
 
 
 def test_lattice_no_tables_on_page(testdir):
