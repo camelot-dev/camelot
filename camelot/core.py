@@ -1172,7 +1172,7 @@ def _write_excel_sheet(
     if writer.engine == "openpyxl":
         for row in writer.sheets[sheet_name].iter_rows():
             for cell in row:
-                if cell.data_type == "f":
+                if cell.data_type in {"f", "e"}:
                     cell.data_type = "s"
 
 
