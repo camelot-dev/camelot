@@ -805,20 +805,29 @@ class MachineLearning(BaseParser):
     # ------------------------------------------------------------------ #
     # BaseParser pipeline hooks
     # ------------------------------------------------------------------ #
+    def extract_tables(self):
+        """Skip glyph-based options only while extracting an OCR page."""
+        if not self._use_ocr() or not (self.split_text or self.flag_size):
+            return super().extract_tables()
+
+        warnings.warn(
+            "flavor='ml' OCR mode does not support split_text / flag_size "
+            "(no per-glyph data); ignoring them for this page.",
+            stacklevel=2,
+        )
+        # The same parser can handle both scanned and text pages in one PDF.
+        split_text, flag_size = self.split_text, self.flag_size
+        try:
+            self.split_text = False
+            self.flag_size = False
+            return super().extract_tables()
+        finally:
+            self.split_text, self.flag_size = split_text, flag_size
+
     def _generate_table_bbox(self):
         """Detect tables, recognise structure, store each grid in PDF coords."""
         self._load_models()
         self._render()
-        if self._use_ocr() and (self.split_text or self.flag_size):
-            # OCR words carry no per-glyph data, so split_text / flag_size
-            # can't apply; disable them for this page rather than crash.
-            warnings.warn(
-                "flavor='ml' OCR mode does not support split_text / flag_size "
-                "(no per-glyph data); ignoring them for this page.",
-                stacklevel=2,
-            )
-            self.split_text = False
-            self.flag_size = False
         self.table_bbox_parses = {}
         for region in self._detect_table_regions():
             if self.structure_model == LYNXTSR:
