@@ -1470,6 +1470,10 @@ def _group_and_process_chars(
     """
     Group characters and process them based on size flag.
 
+    All the characters of a cell form one group. They are not always next to
+    each other in ``cut_text``: a space or line break added by layout analysis
+    is there once for every cell.
+
     Parameters
     ----------
     cut_text : list of tuples
@@ -1493,27 +1497,16 @@ def _group_and_process_chars(
     """
     grouped_chars: list[tuple[int, int, str]] = []
 
-    for key, chars in groupby(cut_text, itemgetter(0, 1)):
-        chars_list = list(chars)  # Convert the iterator to a list to reuse it
+    cells: dict[tuple[int, int], list[LTChar | LTAnno]] = {}
+    for r_idx, c_idx, char in cut_text:
+        cells.setdefault((r_idx, c_idx), []).append(char)
 
+    for (r_idx, c_idx), chars in cells.items():
         if flag_size:
-            grouped_chars.append(
-                (
-                    key[0],
-                    key[1],
-                    flag_font_size(
-                        [t[2] for t in chars_list], direction, strip_text=strip_text
-                    ),
-                )
-            )
+            text = flag_font_size(chars, direction, strip_text=strip_text)
         else:
-            gchars = []
-            for t in chars_list:
-                gchars.append(t[2].get_text())
-
-            grouped_chars.append(
-                (key[0], key[1], text_strip("".join(gchars), strip_text))
-            )
+            text = text_strip("".join(t.get_text() for t in chars), strip_text)
+        grouped_chars.append((r_idx, c_idx, text))
 
     return grouped_chars
 

@@ -117,6 +117,37 @@ def test_split_textline_keeps_text_in_merged_cell(direction, expected):
     assert split_textline(table, textline, direction) == expected
 
 
+def test_split_textline_flags_a_size_after_a_space():
+    # The space is a LTAnno, which has no position and goes to every cell
+    table = Table([(0, 10), (10, 20)], [(10, 0)]).set_all_edges()
+    chars = _chars(("ab", 4), ("2", 2), ("d", 4))
+    for char, x in zip(chars, (0, 2, 5, 14), strict=True):
+        char.x0, char.y0, char.x1, char.y1 = x, 4, x + 2, 6
+    textline = mock.MagicMock(spec=LTTextLine)
+    textline.is_empty.return_value = False
+    textline.bbox = bbox_from_textlines(chars)
+    textline._objs = [*chars[:2], LTAnno(" "), *chars[2:], LTAnno("\n")]
+
+    cells = split_textline(table, textline, "horizontal", flag_size=True)
+    assert [(r, c, text.strip()) for r, c, text in cells] == [
+        (0, 0, "ab <s>2</s>"),
+        (0, 1, "d"),
+    ]
+
+
+def test_replace_text_in_a_split_line(testdir):
+    filename = os.path.join(testdir, "tabula/schools.pdf")
+    tables = camelot.read_pdf(
+        filename,
+        flavor="network",
+        split_text=True,
+        replace_text={"0 retired": "none retired"},
+    )
+    text = "\n".join(cell for row in tables[0].data for cell in row)
+    assert "none retired" in text
+    assert "0 retired" not in text
+
+
 @pytest.mark.parametrize(
     ("runs", "expected"),
     [
