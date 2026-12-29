@@ -1155,12 +1155,14 @@ def _write_excel_sheet(
 ) -> None:
     """Write a frame to an Excel sheet, keeping its text as text.
 
-    Text that starts with ``=`` would become a formula. The characters that
-    XML doesn't allow, such as control characters from fonts without a
-    Unicode mapping, can't be stored in a workbook and are left out.
+    Text that starts with ``=`` would become a formula. XlsxWriter also
+    turns URLs into hyperlinks and drops those over the link length limit.
+    Characters that XML doesn't allow, such as control characters from
+    fonts without a Unicode mapping, can't be stored and are left out.
     """
     if writer.engine == "xlsxwriter":
         writer.book.strings_to_formulas = False
+        writer.book.strings_to_urls = False
     df = df.replace(_INVALID_XML_CHARS, "", regex=True)
     df.to_excel(writer, sheet_name=sheet_name, **kwargs)
     if writer.engine == "openpyxl":
