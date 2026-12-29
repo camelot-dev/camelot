@@ -230,6 +230,23 @@ def test_text_in_bbox_keeps_repeated_glyphs_without_width():
     assert text_in_bbox((0, 0, 200, 50), lines) == lines
 
 
+@pytest.mark.parametrize("limit", [0, 1500])
+@pytest.mark.parametrize("size", [(0, 10), (10, 0)])
+def test_text_in_bbox_keeps_degenerate_glyphs_in_other_cells(monkeypatch, limit, size):
+    """A wider copy can only hide a zero-area glyph where the boxes meet."""
+    monkeypatch.setattr(camelot.utils, "_TEXT_IN_BBOX_NUMPY_MAX", limit)
+    width, height = size
+    first = TextlineStub(10, 10, 10 + width, 10 + height, "m")
+    second = TextlineStub(10, 10, 10 + width, 10 + height, "m")
+    adjacent = TextlineStub(40, 10, 60, 20, "m")
+    below = TextlineStub(5, 30, 25, 40, "m")
+    lines = [first, second, adjacent, below]
+    assert text_in_bbox((0, 0, 100, 100), lines) == lines
+
+    wider = TextlineStub(5, 10, 25, 20, "m")
+    assert text_in_bbox((0, 0, 100, 100), [first, wider]) == [wider]
+
+
 def test_text_in_bbox_agrees_with_loop():
     """The NumPy pass and the loop for crowded boxes keep the same text."""
     rng = random.Random(0)  # noqa: S311

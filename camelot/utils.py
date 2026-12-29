@@ -776,6 +776,9 @@ def _text_in_bbox_loop(t_bbox):
             bb = t_bbox[j]
             if not bbox_intersect(ba, bb):
                 continue
+            # Equal-width boxes need a positive area to establish a duplicate.
+            if ba_area == 0 and bb.x1 - bb.x0 == ba.x1 - ba.x0:
+                continue
             if ba_area == 0 or (bbox_intersection_area(ba, bb) / ba_area) > 0.8:
                 if bbox_longer(bb, ba) and _is_textual_duplicate(ai_text, texts[j]):
                     discarded.add(i)
@@ -860,8 +863,7 @@ def text_in_bbox(bbox, text):
     inter_area = inter_w * inter_h
 
     # Per-row "ba" area. inter_area / ba_area is the fraction of A
-    # contained in B. Treat degenerate (zero-area) boxes as fully
-    # contained, matching the original behaviour.
+    # contained in B. Check zero-area boxes for contact separately below.
     widths = sx1 - sx0
     heights = sy1 - sy0
     ba_areas = widths * heights
@@ -878,6 +880,13 @@ def text_in_bbox(bbox, text):
 
     # Bbox-level discard candidates: A is >80%-contained in B.
     discard_candidate = (frac > 0.8) & (b_longer | same_width)
+
+    # A zero-area box gets a fraction of 1 even for disjoint boxes. Check
+    # contact explicitly for these rows, just as the loop does.
+    empty = ba_areas == 0
+    discard_candidate[empty] &= (x_left[empty] <= x_right[empty]) & (
+        y_bot[empty] <= y_top[empty]
+    )
 
     # Content check (#288, #625): only discard A when the offending B
     # actually contains A's text — otherwise we drop adjacent-cell
