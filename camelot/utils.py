@@ -1408,6 +1408,8 @@ def _process_horizontal_cut(
         # The textline ends in a merged cell that continues to the right
         first = x_cuts[-1][0] + 1 if x_cuts else x_overlap[0]
         x_cuts.append((first, table.cells[r][-1].x2))
+    # The last cell also gets the text that runs past the edge of the table
+    x_cuts[-1] = (x_cuts[-1][0], math.inf)
 
     for obj in textline._objs:
         row = table.rows[r]
@@ -1445,6 +1447,8 @@ def _process_vertical_cut(
         # The textline ends in a merged cell that continues downwards
         first = y_cuts[-1][0] + 1 if y_cuts else y_overlap[0]
         y_cuts.append((first, table.cells[-1][c].y1))
+    # The last cell also gets the text that runs past the edge of the table
+    y_cuts[-1] = (y_cuts[-1][0], -math.inf)
 
     for obj in textline._objs:
         col = table.cols[c]

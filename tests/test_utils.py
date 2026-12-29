@@ -140,6 +140,33 @@ def test_flag_size_keeps_spaces_and_line_breaks(foo_pdf):
     assert flagged[0].data == plain[0].data
 
 
+@pytest.mark.parametrize(
+    ("direction", "expected"),
+    [
+        ("horizontal", [(0, 0, "a"), (0, 1, "bc")]),
+        ("vertical", [(0, 0, "a"), (1, 0, "bc")]),
+    ],
+)
+def test_split_textline_keeps_text_past_the_table_edge(direction, expected):
+    # "a" is in the first cell, "b" in the last one and "c" outside the table
+    if direction == "horizontal":
+        table = Table([(0, 10), (10, 20)], [(10, 0)]).set_all_edges()
+        boxes = [(4, 4, 6, 6), (14, 4, 16, 6), (21, 4, 23, 6)]
+    else:
+        table = Table([(0, 10)], [(20, 10), (10, 0)]).set_all_edges()
+        boxes = [(4, 14, 6, 16), (4, 4, 6, 6), (4, -3, 6, -1)]
+
+    chars = _chars(("abc", 2))
+    for char, box in zip(chars, boxes, strict=True):
+        char.x0, char.y0, char.x1, char.y1 = box
+    textline = mock.MagicMock(spec=LTTextLine)
+    textline.is_empty.return_value = False
+    textline.bbox = bbox_from_textlines(chars)
+    textline._objs = chars
+
+    assert split_textline(table, textline, direction) == expected
+
+
 # --- Coverage for camelot.utils helpers refactored in #718 -------------------
 
 
