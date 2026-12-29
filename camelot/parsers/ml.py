@@ -684,7 +684,12 @@ class MachineLearning(BaseParser):
         from PIL import Image
 
         image_bgr = undo_rotation(
-            self.icb.to_array(self.filename, self.page, password=self.password),
+            self.icb.to_array(
+                self.filename,
+                self.page,
+                password=self.password,
+                resolution=self.resolution,
+            ),
             self.rotation,
         )
         img_h, img_w = image_bgr.shape[0], image_bgr.shape[1]

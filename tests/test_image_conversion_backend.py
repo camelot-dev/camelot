@@ -1,7 +1,11 @@
 from unittest.mock import Mock
+from unittest.mock import create_autospec
+from unittest.mock import patch
 
 import pytest
 
+import camelot
+import camelot.backends.pdfium_backend as pdfium_backend
 from camelot.backends import ImageConversionBackend
 from camelot.backends.poppler_backend import PopplerBackend
 from tests.doubles import GhostscriptBackendError
@@ -73,6 +77,30 @@ def test_conversion_tries_next_fallback_after_failure(monkeypatch):
     ImageConversionBackend(backend="pdfium").convert("foo", "bar", page=3)
 
     successful_backend.convert.assert_called_once_with("foo", "bar", page=3)
+
+
+def test_fallback_backend_gets_the_resolution(monkeypatch):
+    poppler = create_autospec(PopplerBackend, instance=True)
+    monkeypatch.setattr(
+        "camelot.backends.image_conversion.BACKENDS",
+        {"pdfium": PdfiumBackendError, "poppler": lambda: poppler},
+    )
+
+    ImageConversionBackend(backend="pdfium").convert("foo", "bar", resolution=150)
+
+    poppler.convert.assert_called_once_with("foo", "bar", page=1, resolution=150)
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "hybrid", "auto"])
+def test_read_pdf_renders_at_the_resolution(foo_pdf, flavor):
+    with patch.object(
+        pdfium_backend, "_render_page", wraps=pdfium_backend._render_page
+    ) as render:
+        tables = camelot.read_pdf(foo_pdf, flavor=flavor, resolution=150)
+
+    # The first render of flavor="auto" is the one that detects the flavor
+    assert render.call_args.args[1] == 150
+    assert len(tables) == 1
 
 
 def test_custom_backend_failure_is_not_swallowed():
