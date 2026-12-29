@@ -282,6 +282,10 @@ class BaseParser:
         """
         return tables
 
+    def _column_area(self, bbox):
+        """Return the original table area for column lookup."""
+        return bbox
+
     def extract_tables(self):
         """Extract tables from the document."""
         if self._document_has_no_text():
@@ -290,6 +294,13 @@ class BaseParser:
         # Identify plausible areas within the doc where tables lie,
         # populate table_bbox keys with these areas.
         self._generate_table_bbox()
+
+        # Pair columns with the supplied areas before reading the surviving
+        # tables in page order. An empty area must not shift later specs.
+        area_indices = {}
+        if self.table_areas is not None and self.columns:
+            for index, area in enumerate(self.table_areas):
+                area_indices.setdefault(bbox_from_str(area), index)
 
         _tables = []
         # sort tables based on y-coord
@@ -300,7 +311,9 @@ class BaseParser:
             # is the wrong failure mode when the columns are meant to apply
             # to "however many tables match this layout".
             if self.columns is not None and self.columns:
-                col_idx = table_idx if table_idx < len(self.columns) else -1
+                col_idx = area_indices.get(self._column_area(bbox), table_idx)
+                if col_idx >= len(self.columns):
+                    col_idx = -1
                 col_spec = self.columns[col_idx]
             else:
                 col_spec = ""

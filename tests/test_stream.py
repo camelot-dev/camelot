@@ -61,6 +61,29 @@ def test_stream_table_areas(testdir):
     assert_frame_equal(df, tables[0].df)
 
 
+@pytest.mark.parametrize("flavor", ["stream", "network", "hybrid"])
+def test_columns_follow_table_areas(testdir, flavor):
+    # List the six-column table below the ten-column table first.
+    tables = camelot.read_pdf(
+        os.path.join(testdir, "tabula/12s0324.pdf"),
+        flavor=flavor,
+        table_areas=["26,325,393,56", "26,613,393,334"],
+        columns=["177,225,267,310,352", "139,169,194,224,251,279,306,333,361"],
+    )
+    assert [table.df.shape[1] for table in tables] == [10, 6]
+
+
+def test_columns_skip_empty_area(testdir):
+    with pytest.warns(UserWarning, match="No tables found in table area"):
+        tables = camelot.read_pdf(
+            os.path.join(testdir, "tabula/us-007.pdf"),
+            flavor="stream",
+            table_areas=["0,10,10,0", "320,500,573,335"],
+            columns=["", "450"],
+        )
+    assert tables[0].cols[0][1] == 450
+
+
 def test_stream_header_footer_text(testdir):
     df = pd.DataFrame(data_stream)
 
