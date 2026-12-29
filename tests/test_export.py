@@ -279,6 +279,14 @@ def test_to_markdown_user_options(tmp_path, kwargs, expected):
     assert expected in out.read_text(encoding="utf-8")
 
 
+def test_to_html_selected_columns(tmp_path):
+    out = tmp_path / "out.html"
+    _table([["omit", "a\nb"]]).to_html(out, columns=[1])
+    html = out.read_text(encoding="utf-8")
+    assert "<td>a\nb</td>" in html
+    assert "omit" not in html
+
+
 def test_to_html_keeps_line_breaks(tmp_path):
     # A line break was written as the two characters "\n".
     out = tmp_path / "out.html"

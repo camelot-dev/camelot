@@ -1078,11 +1078,15 @@ class Table:
 
         """
         mode = kwargs.pop("mode", "w")
+        df = self.df
+        columns = kwargs.pop("columns", None)
+        if columns is not None:
+            df = df[list(columns)]
         # By default, pandas writes a line break as the two characters "\n".
         kwargs.setdefault(
-            "formatters", [str if is_string_dtype(t) else None for t in self.df.dtypes]
+            "formatters", [str if is_string_dtype(t) else None for t in df.dtypes]
         )
-        html_string = self.df.to_html(**kwargs)
+        html_string = df.to_html(**kwargs)
         with open(path, mode, encoding="utf-8") as f:
             f.write(html_string)
 
