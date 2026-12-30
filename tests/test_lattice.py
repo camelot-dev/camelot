@@ -60,6 +60,24 @@ def test_lattice_table_areas(testdir):
     assert_frame_equal(df, tables[0].df)
 
 
+@pytest.mark.parametrize("engine", ["combined", "raster", "vector"])
+@pytest.mark.parametrize(
+    ("first", "last", "cols"),
+    [
+        (0, 5, 7),  # the lines between the columns go on below the area
+        (2, 7, 3),  # the lines go on above it and to the right
+        (2, 5, 3),
+    ],
+)
+def test_lattice_table_area_of_a_part_of_a_table(foo_pdf, engine, first, last, cols):
+    whole = camelot.read_pdf(foo_pdf, engine=engine)[0]
+    left, top = whole.cells[first][0].lt
+    right, bottom = whole.cells[last - 1][cols - 1].rb
+    area = f"{left},{top},{right},{bottom}"
+    tables = camelot.read_pdf(foo_pdf, engine=engine, table_areas=[area])
+    assert [t.data for t in tables] == [[r[:cols] for r in whole.data[first:last]]]
+
+
 def test_lattice_process_background(testdir):
     df = pd.DataFrame(data_lattice_process_background)
 
