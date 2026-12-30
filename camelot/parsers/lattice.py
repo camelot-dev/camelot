@@ -488,7 +488,10 @@ class Lattice(BaseParser):
             # nothing downstream needs this on disk.
             self.image_path = None
             image_input = self.icb.to_array(
-                self.filename, self.page, password=self.password
+                self.filename,
+                self.page,
+                password=self.password,
+                resolution=self.resolution,
             )
 
         self.pdf_image, self.threshold = adaptive_threshold(

@@ -161,6 +161,19 @@ def test_page_image_has_the_rotation_of_the_text(
     assert all(dark)
 
 
+def test_page_image_has_the_requested_resolution(foo_pdf, monkeypatch):
+    scalers = []
+
+    def extract(parser):
+        parser._render()
+        scalers.append(parser._image_scalers[0])  # pixels per point
+        return []
+
+    monkeypatch.setattr(MachineLearning, "extract_tables", extract)
+    camelot.read_pdf(foo_pdf, flavor="ml", resolution=144)
+    assert scalers == [pytest.approx(2, abs=0.01)]
+
+
 # --------------------------------------------------------------------------- #
 # apply_spans
 # --------------------------------------------------------------------------- #

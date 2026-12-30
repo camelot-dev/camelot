@@ -44,10 +44,10 @@ def _detect_flavor(filepath, password=None, page=1, png_path=None):
     from .image_processing import find_lines
 
     def _probe(target_png):
-        # ImageConversionBackend.convert takes (pdf_path, png_path, page); it
-        # has no `resolution` kwarg — passing one raised TypeError that the
-        # except below silently swallowed, so 'auto' always fell back to
-        # 'network'. (#auto-flavor regression)
+        # Render at the default 300 dpi of the backend. An argument that
+        # ImageConversionBackend.convert does not take raises a TypeError that
+        # the except below silently swallows, so 'auto' would always fall back
+        # to 'network'. (#auto-flavor regression)
         # Only pass a password when there is one, so an unencrypted probe
         # calls convert() exactly as before.
         extra = {"password": password} if password else {}

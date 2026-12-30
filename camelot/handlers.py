@@ -559,13 +559,14 @@ class PDFHandler:
         else:
             page_parser = parser
 
-        # The auto probe uses pdfium with fallback enabled. Reuse its image
-        # only when the selected page parser uses the same render settings.
+        # The auto probe uses pdfium at 300 dpi with fallback enabled. Reuse its
+        # image only when the selected page parser uses the same render settings.
         if (
             render_cache
             and isinstance(page_parser, Lattice)
             and page_kwargs.get("backend", "pdfium") == "pdfium"
             and page_kwargs.get("use_fallback", True)
+            and page_kwargs.get("resolution", 300) == 300
         ):
             page_parser._render_cache = render_cache
 
