@@ -2,6 +2,7 @@
 
 from ..utils import bboxes_overlap
 from ..utils import boundaries_to_split_lines
+from ..utils import compute_whitespace
 from ..utils import text_in_bbox
 from .base import BaseParser
 from .lattice import Lattice
@@ -226,6 +227,8 @@ class Hybrid(BaseParser):
         # drop empty columns
         table.df = table.df.loc[:, ~(table.df == "").all(axis=0)]
         table.shape = table.df.shape
+        # The dropped cells no longer count towards the share of empty cells.
+        table.whitespace = compute_whitespace(table.df.values.tolist())
         return table
 
     def _reject_table(self, table) -> bool:
