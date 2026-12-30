@@ -205,6 +205,12 @@ class Hybrid(BaseParser):
             password,
         )
 
+    def _column_area(self, bbox):
+        # Merging lattice splits can change the network box's coordinates.
+        if self.table_bbox_parses[bbox] is self.network_parser:
+            return self.network_parser.table_bbox_parses[bbox]["bbox_full"]
+        return bbox
+
     def _generate_columns_and_rows(self, bbox, table_idx):
         parser = self.table_bbox_parses[bbox]
         return parser._generate_columns_and_rows(bbox, table_idx)
