@@ -413,8 +413,15 @@ class Lattice(BaseParser):
     def _stamp_vector_lines(pdf_lines, mask, image_scalers):
         """Draw PDF-coord lines onto ``mask`` (image coords); return segments."""
         segments = []
+        tolerance = 2 * image_scalers[1]  # 2 points, as in segments_in_bbox
         for line in pdf_lines:
-            ix0, iy0, ix1, iy1 = scale_pdf(line, image_scalers)
+            ix0, y0, ix1, y1 = scale_pdf(line, image_scalers)
+            # Cut a line that goes on above or below the page at the edge of
+            # the image. Drop it if nothing of it is on the page, unless it is
+            # a border that lies just past the edge.
+            iy0, iy1 = (min(max(y, 0), mask.shape[0]) for y in (y0, y1))
+            if iy0 == iy1 and max(abs(y0 - iy0), abs(y1 - iy1)) > tolerance:
+                continue
             # 2px so a crossing v/h pair shares pixels and np.multiply in
             # find_joints registers the intersection.
             cv2.line(mask, (ix0, iy0), (ix1, iy1), 255, 2)
