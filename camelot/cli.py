@@ -87,6 +87,11 @@ def _layout_kwargs(margins):
     }
 
 
+def _unescape_newlines(ctx, param, value):
+    r"""Read ``\n`` as a line break; a shell passes it as two characters."""
+    return value if value is None else value.replace("\\n", "\n")
+
+
 @click.group(name="camelot")
 @click.version_option(version=__version__)
 @click.pass_context
@@ -144,6 +149,7 @@ def cli(ctx, *args, **kwargs):
 @click.option(
     "-strip",
     "--strip_text",
+    callback=_unescape_newlines,
     help="Characters that should be stripped from a string before"
     " assigning it to a cell.",
 )
@@ -337,6 +343,7 @@ def lattice(c, *args, **kwargs):
 @click.option(
     "-strip",
     "--strip_text",
+    callback=_unescape_newlines,
     help="Characters that should be stripped from a string before"
     " assigning it to a cell.",
 )
@@ -488,6 +495,7 @@ def stream(c, *args, **kwargs):
 @click.option(
     "-strip",
     "--strip_text",
+    callback=_unescape_newlines,
     help="Characters that should be stripped from a string before"
     " assigning it to a cell.",
 )
@@ -639,6 +647,7 @@ def hybrid(c, *args, **kwargs):
 @click.option(
     "-strip",
     "--strip_text",
+    callback=_unescape_newlines,
     help="Characters that should be stripped from a string before"
     " assigning it to a cell.",
 )
