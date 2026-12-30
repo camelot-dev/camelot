@@ -1,12 +1,14 @@
 import os
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pypdfium2 as pdfium
 import pytest
 from pandas.testing import assert_frame_equal
 
 import camelot
+from camelot.parsers import Lattice
 
 from .data import *
 
@@ -84,6 +86,26 @@ def test_lattice_process_background(testdir):
     filename = os.path.join(testdir, "background_lines_1.pdf")
     tables = camelot.read_pdf(filename, process_background=True)
     assert_frame_equal(df, tables[1].df)
+
+
+@pytest.mark.parametrize("engine", ["combined", "raster"])
+@pytest.mark.parametrize("option", ["table_areas", "table_regions"])
+@pytest.mark.parametrize(
+    "area",
+    [
+        "0,1000,612,0",  # above the page
+        "-50,792,700,-50",  # to the left, to the right and below
+        "0,0,612,792",  # the bottom left corner first
+    ],
+)
+def test_lattice_area_reaches_past_the_page(testdir, engine, option, area):
+    filename = os.path.join(testdir, "column_span_2.pdf")
+    page, tables = (
+        camelot.read_pdf(filename, engine=engine, **{option: [a]})
+        for a in ("0,792,612,0", area)
+    )
+    assert len(tables) == len(page) == 1
+    assert_frame_equal(tables[0].df, page[0].df)
 
 
 def test_lattice_copy_text(testdir):
@@ -270,6 +292,68 @@ def test_cropped_page_background_colors(testdir, tmp_path, flavor):
     assert len(tables) == len(expected)
     for table, reference in zip(tables, expected, strict=True):
         assert_frame_equal(table.background_colors, reference.background_colors)
+
+
+def _read_cropped(filename, tmp_path, box):
+    """Read a page that has been cut to `box`, with its lines going on past it."""
+    cropped = str(tmp_path / "cropped.pdf")
+    doc = pdfium.PdfDocument(filename)
+    doc[0].set_mediabox(*box)
+    doc[0].set_cropbox(*box)
+    doc.save(cropped)
+    doc.close()
+    return camelot.read_pdf(cropped)
+
+
+@pytest.mark.parametrize(
+    ("name", "box", "rows"),
+    [
+        # The first row is empty: the edge of the page cuts it
+        ("background_lines_1.pdf", (0, 0, 594, 423), range(1, 5)),
+        ("electoral_roll.pdf", (0, 0, 595, 420), range(15)),
+        # The last row is cut by the edge of the page
+        ("assam.pdf", (0, 421, 595, 842), range(5)),
+    ],
+)
+def test_lattice_table_goes_on_past_the_page(testdir, tmp_path, name, box, rows):
+    """The part of a table that is on the page reads as in the whole table."""
+    filename = os.path.join(testdir, name)
+    whole = [row for table in camelot.read_pdf(filename) for row in table.data]
+    data = _read_cropped(filename, tmp_path, box)[0].data
+    assert [i for i, row in enumerate(data) if row in whole] == list(rows)
+
+
+def test_lattice_line_off_the_page_does_not_split_a_cell(testdir, tmp_path):
+    """Lines below the page are not mirrored into the merged cells on it."""
+    filename = os.path.join(testdir, "background_lines_2.pdf")
+    whole = camelot.read_pdf(filename)[0].data
+    data = _read_cropped(filename, tmp_path, (0, 554, 612, 792))[0].data
+    assert any("SIZE \nGROUP\n(HA)" in row for row in whole)
+    assert any("SIZE \nGROUP\n(HA)" in row for row in data)
+
+
+def test_vector_lines_are_cut_at_the_edges_of_the_image():
+    """Only the part of a line that lies on the page is used."""
+    mask = np.zeros((100, 100), dtype=np.uint8)
+    lines = {
+        (10, 20, 10, 80): (10, 80, 10, 20),  # on the page
+        (10, 0, 90, 0): (10, 100, 90, 100),  # on the bottom edge
+        (10, 100, 90, 100): (10, 0, 90, 0),  # on the top edge
+        (10, -50, 10, 150): (10, 100, 10, 0),  # past both edges
+        (10, 102, 90, 102): (10, 0, 90, 0),  # just past the edge
+        (10, -2, 90, -2): (10, 100, 90, 100),
+        (10, 103, 90, 103): None,  # off the page
+        (10, -3, 90, -3): None,
+        (10, 150, 90, 150): None,
+        (10, -50, 90, -50): None,
+        (10, 120, 10, 150): None,
+        (10, -50, 10, -20): None,
+        (10, 100, 10, 150): None,  # only touches the page
+        (10, -50, 10, 0): None,
+    }
+    for line, expected in lines.items():
+        segments = Lattice._stamp_vector_lines([line], mask, (1, 1, 100))
+        assert segments == ([expected] if expected else []), line
 
 
 def test_lattice_accepts_pathlike(foo_pdf):

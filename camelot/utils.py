@@ -373,9 +373,9 @@ def scale_pdf(k, factors):
     x1, y1, x2, y2 = k
     scaling_factor_x, scaling_factor_y, pdf_y = factors
     x1 = scale(x1, scaling_factor_x)
-    y1 = scale(abs(translate(-pdf_y, y1)), scaling_factor_y)
+    y1 = scale(pdf_y - y1, scaling_factor_y)
     x2 = scale(x2, scaling_factor_x)
-    y2 = scale(abs(translate(-pdf_y, y2)), scaling_factor_y)
+    y2 = scale(pdf_y - y2, scaling_factor_y)
     knew = (int(x1), int(y1), int(x2), int(y2))
     return knew
 

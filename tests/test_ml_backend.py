@@ -128,6 +128,12 @@ def test_table_areas_map_to_image_top_left_and_bottom_right(area):
     assert parser._detect_table_regions() == [(200, 200, 600, 600)]
 
 
+def test_table_area_above_the_page_is_not_mirrored():
+    parser = MachineLearning(table_areas=["100,900,300,500"])
+    parser._image_scalers = (2.0, 2.0, 800.0)
+    assert parser._detect_table_regions() == [(200, -200, 600, 600)]
+
+
 # --------------------------------------------------------------------------- #
 # page image
 # --------------------------------------------------------------------------- #
