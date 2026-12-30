@@ -815,9 +815,9 @@ class Network(TextBaseParser):
     row_tol : int, optional (default: 2)
         Tolerance parameter used to combine text vertically,
         to generate rows.
-    column_tol : int, optional (default: 0)
+    column_tol : float, optional (default: 0)
         Tolerance parameter used to combine text horizontally,
-        to generate columns.
+        to generate columns. Zero and negative values use a gap of 1.0.
 
     """
 
@@ -880,7 +880,11 @@ class Network(TextBaseParser):
                     continue  # Other user-provided areas are left
                 break
 
-            cols_boundaries = find_columns_boundaries(tls_in_bbox)
+            # Keep the default gap for nonpositive values. A negative gap
+            # could produce overlapping boundaries with out-of-order edges.
+            cols_boundaries = find_columns_boundaries(
+                tls_in_bbox, min_gap=self.column_tol if self.column_tol > 0 else 1.0
+            )
             cols_anchors = boundaries_to_split_lines(cols_boundaries)
 
             bbox_full = self._get_full_bbox(
