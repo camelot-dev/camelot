@@ -978,9 +978,14 @@ class Network(TextBaseParser):
         return self._apply_regions_filter(all_textlines)
 
     def _get_user_provided_bboxes(self):
-        if self.table_areas is not None:
-            return [bbox_from_str(area_str) for area_str in self.table_areas]
-        return None
+        if self.table_areas is None:
+            return None
+        # Text that only sticks into an area is not part of its table.
+        textlines = [
+            t for t in self.horizontal_text + self.vertical_text if t.get_text().strip()
+        ]
+        bboxes = [bbox_from_str(area_str) for area_str in self.table_areas]
+        return [bbox for bbox in bboxes if text_in_bbox(bbox, textlines)]
 
     def _postprocess_tables(self, tables):
         """Suppress nested/overlapping duplicate detections of one table.
