@@ -117,6 +117,22 @@ def test_split_textline_keeps_text_in_merged_cell(direction, expected):
     assert split_textline(table, textline, direction) == expected
 
 
+@pytest.mark.parametrize(("x0", "x1", "c_idx"), [(-3, 1, 0), (19, 23, 1)])
+def test_split_textline_keeps_vertical_text_beside_the_table(x0, x1, c_idx):
+    """Vertical text with its middle outside the table goes to the next column."""
+    table = Table([(0, 10), (10, 20)], [(20, 10), (10, 0)]).set_all_edges()
+    chars = _chars(("ab", 4))
+    for char, y0 in zip(chars, (4, 14), strict=True):
+        char.x0, char.y0, char.x1, char.y1 = x0, y0, x1, y0 + 2
+    textline = mock.MagicMock(spec=LTTextLine)
+    textline.is_empty.return_value = False
+    textline.bbox = bbox_from_textlines(chars)
+    textline._objs = chars
+
+    cells = split_textline(table, textline, "vertical")
+    assert cells == [(1, c_idx, "a"), (0, c_idx, "b")]
+
+
 def test_split_textline_flags_a_size_after_a_space():
     # The space is a LTAnno, which has no position and goes to every cell
     table = Table([(0, 10), (10, 20)], [(10, 0)]).set_all_edges()

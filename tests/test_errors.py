@@ -120,10 +120,17 @@ def test_stream_no_tables_in_area(testdir):
 HELVETICA = b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"
 
 
-def _pdf_with_text(tmp_path, width, height, x, y, text, font=HELVETICA, lines=()):
-    """A one-page PDF that has `text` at (x, y), written with Helvetica."""
+def _pdf_with_text(
+    tmp_path, width, height, x, y, text, font=HELVETICA, lines=(), more=()
+):
+    """A one-page PDF that has `text` at (x, y), written with Helvetica.
+
+    Each item of `more` is further text: (text matrix, font size, text).
+    """
     rulings = "".join(f"{x0} {y0} m {x1} {y1} l " for x0, y0, x1, y1 in lines)
-    content = f"0.4 w {rulings}S BT /F1 12 Tf {x} {y} Td ({text}) Tj ET".encode()
+    content = f"0.4 w {rulings}S BT /F1 12 Tf {x} {y} Td ({text}) Tj ET"
+    content += "".join(f" BT /F1 {s} Tf {m} Tm ({t}) Tj ET" for m, s, t in more)
+    content = content.encode()
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -289,3 +296,31 @@ def test_extraction_not_allowed(testdir):
         PDFTextExtractionNotAllowed, match="Text extraction is not allowed"
     ):
         camelot.read_pdf(filename, flavor="stream")
+
+
+@pytest.mark.parametrize("split_text", [False, True])
+@pytest.mark.parametrize(
+    ("more", "row"),
+    [
+        pytest.param([("0 1 -1 0 101.5 145", 8, "Sum")], ["cost\nSum", ""], id="left"),
+        pytest.param([("0 1 -1 0 203.5 145", 8, "Sum")], ["cost", "Sum"], id="right"),
+        pytest.param([("1 0 0 1 145 179.5", 6, "2")], ["cost 2", ""], id="superscript"),
+        pytest.param(
+            [("1 0 0 1 145 179.5", 6, "2"), ("1 0 0 1 152 175", 12, "next")],
+            ["cost 2", "next"],
+            id="superscript-and-next-cell",
+        ),
+    ],
+)
+def test_lattice_text_on_the_border(tmp_path, more, row, split_text):
+    """Characters with their middle outside the table are kept by a split.
+
+    The last case is split by default too, because it crosses a column line.
+    """
+    lines = [(x0, 100, x0, 180) for x0 in (100, 150, 200)]
+    lines += [(100, y0, 200, y0) for y0 in (100, 140, 180)]
+    filename = _pdf_with_text(
+        tmp_path, 300, 300, 121, 175, "cost", lines=lines, more=more
+    )
+    tables = camelot.read_pdf(filename, split_text=split_text)
+    assert [table.data for table in tables] == [[row, ["", ""]]]
