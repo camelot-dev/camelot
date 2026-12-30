@@ -202,3 +202,11 @@ def test_issue_585_network_flavor_with_table_areas(testdir):
         split_text=True,
     )
     assert len(tables) == 1
+
+
+@pytest.mark.parametrize("flavor", ["network", "hybrid"])
+def test_split_text_keeps_the_end_of_the_last_column(testdir, flavor):
+    """The header of the last column is wider than the column."""
+    filename = os.path.join(testdir, "hybrid_multipage.pdf")
+    tables = camelot.read_pdf(filename, flavor=flavor, split_text=True)
+    assert tables[0].data[0] == ["Hello", "Goodbye", "World"]
