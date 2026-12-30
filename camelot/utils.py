@@ -1429,13 +1429,8 @@ def _process_horizontal_cut(
     x_cuts[-1] = (x_cuts[-1][0], math.inf)
 
     for obj in textline._objs:
-        row = table.rows[r]
         for cut in x_cuts:
-            if (
-                isinstance(obj, LTChar)
-                and row[1] <= (obj.y0 + obj.y1) / 2 <= row[0]
-                and (obj.x0 + obj.x1) / 2 <= cut[1]
-            ):
+            if isinstance(obj, LTChar) and (obj.x0 + obj.x1) / 2 <= cut[1]:
                 cut_text.append((r, cut[0], obj))
                 break
             elif isinstance(obj, LTAnno):
@@ -1451,14 +1446,13 @@ def _process_vertical_cut(
     y_overlap = [
         j for j, y in enumerate(table.rows) if y[1] <= bbox[3] and bbox[1] <= y[0]
     ]
-    c_idx = [
-        i for i, c in enumerate(table.cols) if c[0] <= (bbox[0] + bbox[2]) / 2 <= c[1]
-    ]
-
-    if not c_idx:
-        return cut_text
-
-    c = c_idx[0]
+    x_mid = (bbox[0] + bbox[2]) / 2
+    # text_in_bbox also takes text whose middle lies up to 2 points beside the
+    # table. It belongs to the outer column next to it.
+    c = next(
+        (i for i, col in enumerate(table.cols) if col[0] <= x_mid <= col[1]),
+        0 if x_mid < table.cols[0][0] else len(table.cols) - 1,
+    )
     y_cuts = [(r, table.cells[r][c].y1) for r in y_overlap if table.cells[r][c].bottom]
     if not table.cells[y_overlap[-1]][c].bottom:
         # The textline ends in a merged cell that continues downwards
@@ -1468,13 +1462,8 @@ def _process_vertical_cut(
     y_cuts[-1] = (y_cuts[-1][0], -math.inf)
 
     for obj in textline._objs:
-        col = table.cols[c]
         for cut in y_cuts:
-            if (
-                isinstance(obj, LTChar)
-                and col[0] <= (obj.x0 + obj.x1) / 2 <= col[1]
-                and (obj.y0 + obj.y1) / 2 >= cut[1]
-            ):
+            if isinstance(obj, LTChar) and (obj.y0 + obj.y1) / 2 >= cut[1]:
                 cut_text.append((cut[0], c, obj))
                 break
             elif isinstance(obj, LTAnno):
