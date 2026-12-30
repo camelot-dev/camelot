@@ -509,7 +509,7 @@ def get_rotation(chars, horizontal_text, vertical_text):
 
 
 def segments_in_bbox(bbox, v_segments, h_segments):
-    """Return all line segments present inside a bounding box.
+    """Return the parts of the line segments that lie inside a bounding box.
 
     Parameters
     ----------
@@ -532,16 +532,24 @@ def segments_in_bbox(bbox, v_segments, h_segments):
     """
     lb = (bbox[0], bbox[1])
     rt = (bbox[2], bbox[3])
-    v_s = [
-        v
-        for v in v_segments
-        if v[1] > lb[1] - 2 and v[3] < rt[1] + 2 and lb[0] - 2 <= v[0] <= rt[0] + 2
-    ]
-    h_s = [
-        h
-        for h in h_segments
-        if h[0] > lb[0] - 2 and h[2] < rt[0] + 2 and lb[1] - 2 <= h[1] <= rt[1] + 2
-    ]
+
+    def cut(start, end, low, high):
+        # A line that ends within 2 points of the box is kept as it is.
+        return (
+            start if start > low - 2 else low,
+            end if end < high + 2 else high,
+        )
+
+    v_s = []
+    for x1, y1, x2, y2 in v_segments:
+        y1, y2 = cut(y1, y2, lb[1], rt[1])
+        if y1 < y2 and lb[0] - 2 <= x1 <= rt[0] + 2:
+            v_s.append((x1, y1, x2, y2))
+    h_s = []
+    for x1, y1, x2, y2 in h_segments:
+        x1, x2 = cut(x1, x2, lb[0], rt[0])
+        if x1 < x2 and lb[1] - 2 <= y1 <= rt[1] + 2:
+            h_s.append((x1, y1, x2, y2))
     return v_s, h_s
 
 
