@@ -331,8 +331,13 @@ class BaseParser:
             table = self._generate_table(table_idx, bbox, cols, rows, v_s=v_s, h_s=h_s)
             if not self._reject_table(table):
                 _tables.append(table)
+        _tables = self._postprocess_tables(_tables)
 
-        return self._postprocess_tables(_tables)
+        # Number only the tables that are kept, so that a dropped one does not
+        # leave a gap in the reports and in the names of exported files.
+        for order, table in enumerate(_tables, start=1):
+            table.order = order
+        return _tables
 
     def record_parse_metadata(self, table):
         """Record data about the origin of the table."""

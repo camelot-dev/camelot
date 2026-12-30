@@ -236,6 +236,27 @@ def test_pages_ghostscript_custom_backend():
     assert repr(tables[0].cells[0][0]) == "<Cell x1=120 y1=218 x2=165 y2=234>"
 
 
+@pytest.mark.parametrize(
+    "flavor, filename",
+    [
+        # drops a near-empty ruled grid next to the tables
+        ("lattice", "eu-015.pdf"),
+        # drops partial copies of the second table
+        ("network", "eu-001.pdf"),
+    ],
+)
+def test_dropped_tables_leave_no_gap_in_order(testdir, tmp_path, flavor, filename):
+    dataset = "tabula/icdar2013-dataset/competition-dataset-eu"
+    tables = camelot.read_pdf(os.path.join(testdir, dataset, filename), flavor=flavor)
+    assert [table.parsing_report["order"] for table in tables] == [1, 2]
+
+    tables.export(str(tmp_path / "out.csv"), f="csv")
+    assert sorted(path.name for path in tmp_path.iterdir()) == [
+        "out-page-1-table-1.csv",
+        "out-page-1-table-2.csv",
+    ]
+
+
 def test_read_pdf_logs_processing_progress_per_page(testdir, caplog):
     filename = os.path.join(testdir, "hybrid_multipage.pdf")
     caplog.set_level(logging.INFO, logger="camelot")
