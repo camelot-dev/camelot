@@ -343,6 +343,7 @@ class BaseParser:
         """Record data about the origin of the table."""
         table.flavor = self.id
         table.filename = self.filename
+        table._password = self.password
         if table._bbox in self.table_bbox_parses:
             table.parse = self.table_bbox_parses[table._bbox]
         else:

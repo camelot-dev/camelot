@@ -153,3 +153,24 @@ def test_grid_plot_ghostscript(testdir):
     filename = os.path.join(testdir, "foo.pdf")
     tables = camelot.read_pdf(filename, backend="ghostscript")
     return camelot.plot(tables[0], kind="grid")
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "network", "hybrid"])
+def test_plot_password_protected_pdf(testdir, flavor):
+    # health_protected.pdf is health.pdf with owner/user passwords. The page is
+    # rendered again for the plot, which failed with "Incorrect password".
+    plain = camelot.read_pdf(os.path.join(testdir, "health.pdf"), flavor=flavor)
+    protected = camelot.read_pdf(
+        os.path.join(testdir, "health_protected.pdf"),
+        flavor=flavor,
+        password="userpass",
+    )
+    camelot.plot(protected[0], kind="text")
+    assert (protected[0].get_pdf_image() == plain[0].get_pdf_image()).all()
+
+
+def test_get_pdf_image_of_table_without_password_attribute(testdir):
+    # A table pickled by an older version comes back without the attribute.
+    table = camelot.read_pdf(os.path.join(testdir, "health.pdf"))[0]
+    vars(table).pop("_password", None)
+    assert table.get_pdf_image() is not None
