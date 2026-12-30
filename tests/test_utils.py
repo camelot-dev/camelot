@@ -198,6 +198,28 @@ def test_split_textline_keeps_text_past_the_table_edge(direction, expected):
     assert split_textline(table, textline, direction) == expected
 
 
+@pytest.mark.parametrize("split_text", [False, True])
+@pytest.mark.parametrize(("x0", "x1", "c_idx"), [(-2, -1, 0), (21, 22, 1)])
+def test_get_table_index_text_beside_the_table(x0, x1, c_idx, split_text):
+    """Text that lies just outside the table goes to the column next to it."""
+    table = Table([(0, 10), (10, 20)], [(10, 0)]).set_all_edges()
+    chars = _chars(("*", 2))
+    textline = mock.MagicMock(spec=LTTextLine)
+    for obj in (*chars, textline):
+        obj.x0, obj.y0, obj.x1, obj.y1 = x0, 4, x1, 6
+    textline.is_empty.return_value = False
+    textline.get_text.return_value = "*\n"
+    textline.bbox = bbox_from_textlines(chars)
+    textline._objs = chars
+
+    with pytest.warns(UserWarning, match="does not lie in column range"):
+        indices, error = get_table_index(
+            table, textline, "horizontal", split_text=split_text, strip_text="\n"
+        )
+    assert indices == [(0, c_idx, "*")]
+    assert error == 1.0
+
+
 # --- Coverage for camelot.utils helpers refactored in #718 -------------------
 
 

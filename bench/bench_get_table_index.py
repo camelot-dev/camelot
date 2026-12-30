@@ -98,6 +98,9 @@ def get_table_index_old(  # noqa: C901, D103
         return [], 1.0
 
     error = calculate_assignment_error(t, table, r_idx, c_idx)
+    if c_idx == -1:
+        # Text beside the table goes to the outer column next to it.
+        c_idx = 0 if t_x1 < cols[0][0] else len(cols) - 1
 
     if split_text:
         return (

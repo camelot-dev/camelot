@@ -152,6 +152,24 @@ def _pdf_with_text(tmp_path, width, height, x, y, text, font=HELVETICA, lines=()
     return str(path)
 
 
+@pytest.mark.parametrize("split_text", [False, True])
+@pytest.mark.parametrize(
+    ("x", "row"),
+    [
+        pytest.param(97, ["i", ""], id="left"),
+        pytest.param(200.5, ["", "i"], id="right"),
+    ],
+)
+def test_lattice_character_beside_the_table(tmp_path, x, row, split_text):
+    """A narrow character just outside the table goes to the column next to it."""
+    lines = [(x0, 100, x0, 180) for x0 in (100, 150, 200)]
+    lines += [(100, y0, 200, y0) for y0 in (100, 140, 180)]
+    filename = _pdf_with_text(tmp_path, 300, 300, x, 155, "i", lines=lines)
+    with pytest.warns(UserWarning, match="does not lie in column range"):
+        tables = camelot.read_pdf(filename, split_text=split_text)
+    assert [table.data for table in tables] == [[row, ["", ""]]]
+
+
 @pytest.mark.parametrize(
     ("size", "x", "text"),
     [

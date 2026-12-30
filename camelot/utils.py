@@ -1404,6 +1404,15 @@ def split_textline(
     return grouped_chars
 
 
+def _column_beside(table, x1) -> int:
+    """Return the outer column next to text that overlaps no column.
+
+    ``text_in_bbox`` also takes text whose middle lies up to 2 points outside
+    the table, so a narrow character can lie wholly beside the columns.
+    """
+    return 0 if x1 < table.cols[0][0] else len(table.cols) - 1
+
+
 def _process_horizontal_cut(
     table, textline, bbox
 ) -> list[tuple[int, int, LTChar | LTAnno]]:
@@ -1411,7 +1420,7 @@ def _process_horizontal_cut(
     cut_text: list[tuple[int, int, LTChar | LTAnno]] = []
     x_overlap = [
         i for i, x in enumerate(table.cols) if x[0] <= bbox[2] and bbox[0] <= x[1]
-    ]
+    ] or [_column_beside(table, bbox[2])]
     r_idx = [
         j for j, r in enumerate(table.rows) if r[1] <= (bbox[1] + bbox[3]) / 2 <= r[0]
     ]
@@ -1588,9 +1597,9 @@ def get_table_index(  # noqa: C901  - cyclomatic complexity is inherent to the r
     # work into NumPy when batching many textlines at once.
     #
     # Semantics match the previous Python-loop implementation bit-for-bit,
-    # including the "first index with the max overlap" tie-break and the
-    # ``c_idx = -1`` fallback when no column overlaps the textline. See
-    # PERF in the perf report.
+    # including the "first index with the max overlap" tie-break. Text that
+    # overlaps no column goes to the outer column next to it. See PERF in the
+    # perf report.
     y_mid = (t.y0 + t.y1) * 0.5
     t_x0 = t.x0
     t_x1 = t.x1
@@ -1665,9 +1674,8 @@ def get_table_index(  # noqa: C901  - cyclomatic complexity is inherent to the r
             f"{text} {text_range} does not lie in column range {col_range}",
             stacklevel=1,
         )
-    c_idx = best_c
-
-    error = calculate_assignment_error(t, table, r_idx, c_idx)
+    error = calculate_assignment_error(t, table, r_idx, best_c)
+    c_idx = best_c if best_c != -1 else _column_beside(table, t_x1)
 
     if split_text:
         return (
