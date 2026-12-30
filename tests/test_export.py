@@ -254,11 +254,12 @@ def test_to_markdown_overwrite_and_empty_append(tmp_path):
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"index": False}, {"tablefmt": "github"}])
-def test_to_markdown_keeps_text(tmp_path, kwargs):
+@pytest.mark.parametrize("line_break", ["\n", "\r\n", "\r"])
+def test_to_markdown_keeps_text(tmp_path, kwargs, line_break):
     # Text that looks like a number was rewritten, and a line break in a cell
     # started a new row.
     out = tmp_path / "out.md"
-    data = [["1234567.89", "3.30", "c\nd"], ["12E4", "4.50", "e"]]
+    data = [["1234567.89", "3.30", f"c{line_break}d"], ["12E4", "4.50", "e"]]
     _table(data).to_markdown(out, **kwargs)
     rows = [line.split("|")[-4:-1] for line in out.read_text("utf-8").splitlines()]
     assert [[cell.strip() for cell in row] for row in rows[2:]] == [
