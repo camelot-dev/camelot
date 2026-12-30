@@ -56,8 +56,9 @@ class Hybrid(BaseParser):
         Characters or substrings to strip from each cell. A ``str``
         strips per-character; a list/tuple of ``str`` strips whole
         substrings (#484).
-    edge_tol : int, optional (default: 50)
+    edge_tol : int, optional (default: None)
         Tolerance parameter for extending textedges vertically.
+        Estimated from the spacing of the text when None.
     row_tol : int, optional (default: 2)
         Tolerance parameter used to combine text vertically,
         to generate rows.
