@@ -68,6 +68,26 @@ def test_lattice_process_background(testdir):
     assert_frame_equal(df, tables[1].df)
 
 
+@pytest.mark.parametrize("engine", ["combined", "raster"])
+@pytest.mark.parametrize("option", ["table_areas", "table_regions"])
+@pytest.mark.parametrize(
+    "area",
+    [
+        "0,1000,612,0",  # above the page
+        "-50,792,700,-50",  # to the left, to the right and below
+        "0,0,612,792",  # the bottom left corner first
+    ],
+)
+def test_lattice_area_reaches_past_the_page(testdir, engine, option, area):
+    filename = os.path.join(testdir, "column_span_2.pdf")
+    page, tables = (
+        camelot.read_pdf(filename, engine=engine, **{option: [a]})
+        for a in ("0,792,612,0", area)
+    )
+    assert len(tables) == len(page) == 1
+    assert_frame_equal(tables[0].df, page[0].df)
+
+
 def test_lattice_copy_text(testdir):
     df = pd.DataFrame(data_lattice_copy_text)
 

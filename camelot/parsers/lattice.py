@@ -465,15 +465,13 @@ class Lattice(BaseParser):
         def scale_areas(areas):
             scaled_areas = []
             for area in areas:
-                # Validate (clear error on a malformed / zero-area box instead
-                # of a later ZeroDivision, #63) but keep the caller's raw
-                # corner order: scale_pdf + the (x, y, w, h) form below expect
-                # y1 to be the *top* edge, so bbox_from_str's min/max
-                # normalisation must NOT be applied here.
-                bbox_from_str(area)
-                x1, y1, x2, y2 = (float(v) for v in area.split(","))
-                x1, y1, x2, y2 = scale_pdf((x1, y1, x2, y2), image_scalers)
-                scaled_areas.append((x1, y1, abs(x2 - x1), abs(y2 - y1)))
+                # scale_pdf wants the top-left and bottom-right corners
+                left, bottom, right, top = bbox_from_str(area)
+                x1, y1, x2, y2 = scale_pdf((left, top, right, bottom), image_scalers)
+                # The image has no pixels for a part that lies off the page
+                x1, x2 = (min(max(x, 0), image_width) for x in (x1, x2))
+                y1, y2 = (min(max(y, 0), image_height) for y in (y1, y2))
+                scaled_areas.append((x1, y1, x2 - x1, y2 - y1))
             return scaled_areas
 
         cached_image = self._render_cache.get(self.page)
