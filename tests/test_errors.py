@@ -174,6 +174,18 @@ def test_stream_area_without_text(tmp_path, size, x, text):
         assert len(camelot.read_pdf(filename, flavor="stream")) == 0
 
 
+@pytest.mark.parametrize("flavor", ["stream", "network", "hybrid"])
+def test_area_that_text_only_sticks_into(tmp_path, flavor):
+    """Text whose middle is outside a table area leaves no table to build."""
+    filename = _pdf_with_text(tmp_path, 200, 200, 50, 50, "Page 1")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        tables = camelot.read_pdf(
+            filename, flavor=flavor, table_areas=["0,200,200,57.5"]
+        )
+    assert len(tables) == 0
+
+
 def test_stream_text_without_width(tmp_path):
     """Text whose glyphs have no width makes a column without width."""
     widths = " ".join(["0"] * 95)
