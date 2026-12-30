@@ -524,7 +524,7 @@ You can strip unwanted characters like spaces, dots and newlines from a string u
 
     .. code-block:: console
 
-        $ camelot -strip ' .\n' stream 12s0324.pdf
+        $ camelot stream -strip ' .\n' 12s0324.pdf
 
 .. csv-table::
 

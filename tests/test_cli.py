@@ -472,3 +472,17 @@ def test_cli_default_edge_tol_matches_parser(flavor, testdir, tmp_path):
             result = CliRunner().invoke(cli, [flavor, *args, "-o", outfile, infile])
             assert result.exit_code == 0, result.output
             assert read_pdf.call_args.kwargs["edge_tol"] == expected
+
+
+@pytest.mark.parametrize("flavor", ["lattice", "stream", "hybrid", "network"])
+def test_cli_strip_text_reads_a_line_break(flavor, testdir, tmp_path):
+    r"""A shell passes ``\n`` as two characters; it means a line break."""
+    infile = os.path.join(testdir, "foo.pdf")
+    outfile = str(tmp_path / "foo.csv")
+    with mock.patch("camelot.cli.read_pdf") as read_pdf:
+        read_pdf.return_value = mock.MagicMock(n=0)
+        result = CliRunner().invoke(
+            cli, [flavor, "--strip_text", r" .\n", "-o", outfile, infile]
+        )
+    assert result.exit_code == 0, result.output
+    assert read_pdf.call_args.kwargs["strip_text"] == " .\n"
