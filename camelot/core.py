@@ -1111,7 +1111,7 @@ class Table:
         df = self.df
         if kwargs.get("tablefmt", "pipe") in ("pipe", "github"):
             # In a cell, a line break would start a new row and a pipe a new column.
-            df = df.replace(regex={"\n": "<br>", r"\|": r"\\|"})
+            df = df.replace(regex={r"\r\n|[\r\n]": "<br>", r"\|": r"\\|"})
         if len(df) and not kwargs.keys() & {"disable_numparse", "floatfmt", "intfmt"}:
             # By default, tabulate reads text as numbers and rewrites it: "3.30"
             # becomes 3.3 and "1234567.89" becomes 1.23457e+06.
