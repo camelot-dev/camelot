@@ -356,6 +356,24 @@ def test_version_package_not_found():
         assert get_version() is None
 
 
+@pytest.mark.parametrize("flavor", ["network", "hybrid"])
+def test_cli_plots_network_textedges(flavor, testdir, monkeypatch):
+    plt = pytest.importorskip("matplotlib.pyplot")
+    infile = os.path.join(testdir, "tabula/12s0324.pdf")
+    plots = []
+
+    def show():
+        plots.append(len(plt.gca().lines))
+        plt.close()
+
+    monkeypatch.setattr(plt, "show", show)
+    result = CliRunner().invoke(cli, [flavor, "--plot_type", "textedge", infile])
+
+    assert result.exit_code == 0, result.exception
+    assert len(plots) == 2
+    assert all(plots)
+
+
 @pytest.mark.parametrize("flavor", ["lattice", "stream", "network", "hybrid"])
 def test_cli_plot_without_matplotlib_raises(flavor, testdir, monkeypatch):
     # When matplotlib isn't available, asking any flavor for a --plot_type
