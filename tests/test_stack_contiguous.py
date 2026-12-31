@@ -63,6 +63,41 @@ def test_two_tables_same_columns_get_stacked():
     assert list(result.iloc[:, 1]) == ["Alice", "Bob", "Charlie", "Diana"]
 
 
+@pytest.mark.parametrize(
+    "second",
+    [
+        [["ID", "Name", ""], ["2", "Bob", ""]],
+        [["ID", "Name"], ["2", "Bob"]],
+    ],
+)
+def test_stack_uses_columns_kept_by_hybrid(second):
+    tables = []
+    first = [["ID", "", "Name"], ["1", "", "Alice"]]
+    for page, rows in enumerate((first, second), start=1):
+        table = _make_table(
+            pd.DataFrame(rows), page=page, cols_x=range(len(rows[0]) + 1)
+        )
+        for cells, values in zip(table.cells, rows, strict=True):
+            for cell, value in zip(cells, values, strict=True):
+                cell.text = value
+        # Hybrid drops empty columns from the frame but keeps the original grid.
+        table.df = table.df.loc[:, (table.df != "").any(axis=0)]
+        table.background_colors = pd.DataFrame(
+            [["#ffffff", "#ffffff"], ["#aaaaaa", "#bbbbbb"]], columns=table.df.columns
+        )
+        tables.append(table)
+
+    stacked = TableList(tables).stack_contiguous(match="first_row")
+    assert len(stacked) == 1
+    result = stacked[0]
+    assert result.df.values.tolist() == [["ID", "Name"], ["1", "Alice"], ["2", "Bob"]]
+    assert result.data == result.df.values.tolist()
+    assert result.background_colors.columns.equals(result.df.columns)
+    assert result.background_colors.iloc[:, 1].tolist() == ["#ffffff"] + ["#bbbbbb"] * 2
+    assert list(tables[0].df.columns) == [0, 2]
+    assert tables[1].data[1] == second[1]
+
+
 def test_stacked_table_shape_matches_its_df():
     # Parsers set Table.shape from the df; the stacked table must too, or
     # repr() and TableList.filter(min_rows=...) keep the first page's size.
