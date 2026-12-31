@@ -13,6 +13,7 @@ from collections.abc import Iterable
 from collections.abc import Iterator
 from contextlib import closing
 from operator import itemgetter
+from pathlib import Path
 from typing import Any
 from typing import TypedDict
 from typing import Unpack
@@ -1058,7 +1059,7 @@ class Table:
         # leaves the workbook unflushed (empty file) on pandas >= 2.
         # Pandas prefers XlsxWriter when installed, but it cannot append sheets.
         engine = "openpyxl" if mode == "a" else None
-        with pd.ExcelWriter(path, mode=mode, engine=engine) as writer:
+        with pd.ExcelWriter(_excel_path(path), mode=mode, engine=engine) as writer:
             _write_excel_sheet(writer, self.df, sheet_name, **kw)
 
     def to_html(self, path, **kwargs):
@@ -1152,6 +1153,17 @@ class Table:
         with closing(sqlite3.connect(path)) as conn:
             self.df.to_sql(table_name, conn, **kw)
             conn.commit()
+
+
+def _excel_path(path):
+    """Keep the original filename when pandas checks the writer extension."""
+    # pandas looks up string extensions case-sensitively, but uses the
+    # configured xlsx writer for Path objects. Leave URLs and other formats alone.
+    if isinstance(path, str) and "://" not in path:
+        ext = os.path.splitext(path)[1]
+        if ext != ".xlsx" and ext.lower() == ".xlsx":
+            return Path(path)
+    return path
 
 
 def _write_excel_sheet(
@@ -1585,7 +1597,7 @@ class TableList:
             filenames = [basename] if self._tables else []
             if self._tables:
                 filepath = os.path.join(dirname, basename)
-                writer = pd.ExcelWriter(filepath)
+                writer = pd.ExcelWriter(_excel_path(filepath))
                 for table in self._tables:
                     sheet_name = f"page-{table.page}-table-{table.order}"
                     # Same defaults as Table.to_excel (#634): don't write
