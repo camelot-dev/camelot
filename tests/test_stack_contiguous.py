@@ -119,6 +119,38 @@ def test_match_first_row_keeps_only_first_header():
     assert "ID" not in result.iloc[1:].values.flatten().tolist()
 
 
+@pytest.mark.parametrize(
+    ("first_missing", "second_missing"), [(True, False), (False, True), (True, True)]
+)
+@pytest.mark.parametrize("match", ["column_count", "first_row"])
+def test_stack_uses_grid_when_page_bounds_are_missing(
+    first_missing, second_missing, match
+):
+    first = _make_table(pd.DataFrame([["ID", "Name"], ["1", "Alice"]]))
+    second = _make_table(
+        pd.DataFrame([["ID", "Name"], ["2", "Bob"]]),
+        page=2,
+        cols_x=(10, 110, 210),
+        rows_y=(500, 450, 420),
+    )
+    for table, missing in [(first, first_missing), (second, second_missing)]:
+        if missing:
+            table._bbox = None
+        for row, values in zip(table.cells, table.df.values, strict=True):
+            for cell, text in zip(row, values, strict=True):
+                cell.text = text
+
+    stacked = TableList([first, second]).stack_contiguous(match=match)[0]
+    bottom = 70 if match == "first_row" else 20
+    assert stacked.data == stacked.df.values.tolist()
+    assert stacked.rows[-1] == (bottom + 30, bottom)
+    assert stacked.cells[-1][-1].rb == (210, bottom)
+    assert stacked._bbox == (0, bottom, 210, 300)
+    assert (first._bbox is None) == first_missing
+    assert (second._bbox is None) == second_missing
+    assert second.cells[-1][-1].rb == (210, 420)
+
+
 def test_drop_repeated_headers_keeps_cell_data_and_geometry_aligned():
     header = ["ID", "Name"]
     first = _make_table(pd.DataFrame([header, ["1", "Alice"]]))

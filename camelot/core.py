@@ -1193,6 +1193,13 @@ def _stack_background_colors(
     )
 
 
+def _stack_bbox(table: Table):
+    """Use the cell grid when a table has no parser-supplied bounding box."""
+    if table._bbox is not None or not table.rows or not table.cols:
+        return table._bbox
+    return (table.cols[0][0], table.rows[-1][1], table.cols[-1][1], table.rows[0][0])
+
+
 def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
     """Vertically concatenate a run of contiguous Tables (#628 POC).
 
@@ -1216,12 +1223,14 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
         return copy.deepcopy(run[0])
 
     out = copy.deepcopy(run[0])
+    out._bbox = _stack_bbox(out)
     out_dfs = [out.df]
 
     for nxt in run[1:]:
         # Only the first table contributes page metadata. Don't duplicate a
         # continuation's cached page image or parse details just to discard them.
         nxt_copy = copy.copy(nxt)
+        nxt_copy._bbox = _stack_bbox(nxt_copy)
         drop_header = drop_repeated_header and not nxt_copy.df.empty
         out_dfs.append(nxt_copy.df.iloc[1:] if drop_header else nxt_copy.df)
 
