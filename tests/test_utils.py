@@ -438,6 +438,16 @@ def test_bbox_from_str_rejects_nan(bad):
         bbox_from_str(bad)
 
 
+@pytest.mark.parametrize(
+    "bad", ["inf,0,1,1", "0,0,100,-inf", "0,0,1e999,1", "0,Infinity,1,1"]
+)
+def test_bbox_from_str_rejects_infinite(bad):
+    # float("inf") and overflowing literals such as 1e999 parse, but an
+    # infinite table area is not a usable region, like a NaN one.
+    with pytest.raises(ValueError, match="must be numbers"):
+        bbox_from_str(bad)
+
+
 def test_image_bbox_to_pdf_300_dpi_letter_page():
     pdf_bbox = image_bbox_to_pdf((300, 600, 1800, 1500), (2550, 3300), (612, 792))
 
