@@ -572,6 +572,7 @@ class Table:
         self.parse = None  # Parse information
         self.parse_details = None  # Field holding debug data
 
+        self._password = None  # Password needed to render an encrypted pdf
         self._image = None
         self._image_path = None  # Temporary file to hold an image of the pdf
 
@@ -782,7 +783,13 @@ class Table:
                     os.path.basename(self.filename), ".png"
                 )
                 backend = ImageConversionBackend(use_fallback=True)
-                backend.convert(self.filename, self._image_path, page=self.page)
+                backend.convert(
+                    self.filename,
+                    self._image_path,
+                    page=self.page,
+                    # Tables pickled by older versions don't have the attribute.
+                    password=getattr(self, "_password", None),
+                )
             self._image = undo_rotation(cv2.imread(self._image_path), self.rotation)
         return self._image
 
