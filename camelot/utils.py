@@ -596,7 +596,7 @@ def bbox_from_str(bbox_str):
         )
     try:
         x1, y1, x2, y2 = (float(p) for p in parts)
-        if any(math.isnan(c) for c in (x1, y1, x2, y2)):
+        if not all(math.isfinite(c) for c in (x1, y1, x2, y2)):
             raise ValueError("a coordinate is not a number")
     except ValueError:
         raise ValueError(
