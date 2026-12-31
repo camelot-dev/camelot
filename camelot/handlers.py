@@ -225,15 +225,12 @@ class PDFHandler:
                     page_numbers.append({"start": int(a), "end": b_int})
                 else:
                     page_numbers.append({"start": int(r), "end": int(r)})
-        result: list[int] = []
-        for p in page_numbers:
-            result.extend(range(p["start"], p["end"] + 1))
         # Pages are 1-based. Page 0 would become index -1 and silently read
         # the last page; a page past the end fails deep inside playa.
+        # Validate bounds before expanding ranges so a huge out-of-range
+        # endpoint (e.g. "1-1000000000") does not exhaust memory first.
         bounds = {n for p in page_numbers for n in (p["start"], p["end"])}
-        out_of_range = sorted(
-            n for n in bounds | set(result) if not 1 <= n <= page_count
-        )
+        out_of_range = sorted(n for n in bounds if not 1 <= n <= page_count)
         if out_of_range:
             raise ValueError(
                 f"Page {out_of_range[0]} is out of range: pages are numbered "
@@ -245,6 +242,9 @@ class PDFHandler:
                 raise ValueError(
                     f"Page range {p['start']}-{p['end']} ends before it starts"
                 )
+        result: list[int] = []
+        for p in page_numbers:
+            result.extend(range(p["start"], p["end"] + 1))
         return sorted(set(result))
 
     def __enter__(self) -> PDFHandler:

@@ -405,6 +405,12 @@ def test_expand_pages_spec_strips_spaces_around_end():
     assert PDFHandler._expand_pages_spec("2 - end", 3) == [2, 3]
 
 
+def test_expand_pages_spec_rejects_huge_out_of_range_before_expanding():
+    # Expanding before checking bounds would try to allocate a 10**12-item list.
+    with pytest.raises(ValueError, match="Page 1000000000000 is out of range"):
+        PDFHandler._expand_pages_spec("1-1000000000000", 3)
+
+
 def test_read_pdf_rejects_a_pdf_without_pages(tmp_path):
     # The default page "1" used to fail inside playa with an IndexError.
     filename = tmp_path / "empty.pdf"
