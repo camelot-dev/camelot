@@ -108,6 +108,15 @@ def test_lattice_area_reaches_past_the_page(testdir, engine, option, area):
     assert_frame_equal(tables[0].df, page[0].df)
 
 
+def test_lattice_text_on_one_line_keeps_its_order(testdir):
+    """The label comes before the value, which is on its right in another font."""
+    filename = os.path.join(testdir, "electoral_roll.pdf")
+    data = camelot.read_pdf(filename)[0].data
+    cells = [text for row in data for text in row if "Name :" in text]
+    assert len(cells) == 30
+    assert all(text.startswith("Name :\n") for text in cells)
+
+
 def test_lattice_copy_text(testdir):
     df = pd.DataFrame(data_lattice_copy_text)
 

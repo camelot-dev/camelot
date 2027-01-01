@@ -1361,6 +1361,42 @@ def flag_font_size(
     return text_strip(fstring, strip_text)
 
 
+def in_reading_order(texts: list[tuple[Any, str]]) -> list[str]:
+    """Put the texts of a cell in order: top to bottom, then left to right.
+
+    The bottoms of textlines on the same line can differ a little, because they
+    depend on the font and its size. Text that is raised by a quarter of its
+    height or more, such as a superscript, does not count as text on the same
+    line, and vertical text keeps its place.
+
+    Parameters
+    ----------
+    texts : list of tuples
+        List of tuples of the form (textline, text), sorted by the bottom of
+        the textlines, highest first.
+
+    Returns
+    -------
+    list of str
+        The texts in reading order.
+    """
+    lines: list[list[tuple[Any, str]]] = []
+    for t, text in texts:
+        if lines:
+            first = lines[-1][0][0]
+            if (
+                not isinstance(first, LTTextLineVertical)
+                and not isinstance(t, LTTextLineVertical)
+                and first.y0 - t.y0 < min(first.y1 - first.y0, t.y1 - t.y0) / 4
+            ):
+                lines[-1].append((t, text))
+                continue
+        lines.append([(t, text)])
+    return [
+        text for line in lines for _, text in sorted(line, key=lambda item: item[0].x0)
+    ]
+
+
 def split_textline(
     table: Any,
     textline: LTTextLine,

@@ -298,6 +298,18 @@ def test_ocrword_exposes_textline_interface():
     assert w.get_text() == "hi"
 
 
+def test_ocr_words_on_one_line_keep_their_order():
+    parser = MachineLearning(ocr=True)
+    words = [
+        _OCRWord("Total ", 10.0, 50.0, 30.0, 60.0),
+        _OCRWord("12.50", 40.0, 50.5, 60.0, 60.5),
+    ]
+    parser.t_bbox = {"horizontal": words, "vertical": []}
+    table = Table([(0, 100)], [(100, 0)])
+    parser.compute_parse_errors(table)
+    assert table.data == [["Total 12.50"]]
+
+
 def test_ml_use_ocr_modes():
     # ocr=True -> always; ocr=False -> never (regardless of text layer).
     always = MachineLearning(ocr=True)
