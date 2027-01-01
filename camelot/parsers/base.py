@@ -4,6 +4,7 @@ import logging
 import math
 import os
 import warnings
+from collections import defaultdict
 
 import pandas as pd
 
@@ -12,6 +13,7 @@ from ..utils import bbox_from_str
 from ..utils import compute_accuracy
 from ..utils import compute_whitespace
 from ..utils import get_table_index
+from ..utils import in_reading_order
 from ..utils import text_in_bbox
 from ..utils import text_replace
 
@@ -219,6 +221,10 @@ class BaseParser:
         # Sorting both orientations together by reading order places each
         # textline by its own position, so the cell accumulates
         # top-to-bottom, left-to-right regardless of orientation tag.
+        #
+        # The bottom of a textline depends on its font and size, so the texts
+        # of a cell are collected first and then put in order line by line.
+        cell_texts = defaultdict(list)
         textlines = [
             (t, direction)
             for direction in ("vertical", "horizontal")
@@ -249,7 +255,10 @@ class BaseParser:
                         # replace, then assign.
                         if self.replace_text:
                             text = text_replace(text, self.replace_text)
-                        table.cells[r_idx][c_idx].text = text
+                        cell_texts[r_idx, c_idx].append((t, text))
+        for (r_idx, c_idx), texts in cell_texts.items():
+            for text in in_reading_order(texts):
+                table.cells[r_idx][c_idx].text = text
         return pos_errors
 
     def _generate_columns_and_rows(self, bbox, user_cols):
