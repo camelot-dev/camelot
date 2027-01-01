@@ -241,6 +241,20 @@ def test_combined_respects_table_regions(testdir):
     assert c[0].shape == r[0].shape
 
 
+def test_combined_clips_lines_to_regions(foo_pdf):
+    whole = camelot.read_pdf(foo_pdf)[0].data
+    tables = camelot.read_pdf(foo_pdf, table_regions=["120,235,258,148"])
+    assert [t.data for t in tables] == [[row[:3] for row in whole[:5]]]
+
+
+def test_combined_clips_lines_across_separate_regions(foo_pdf):
+    whole = camelot.read_pdf(foo_pdf)[0].data
+    tables = camelot.read_pdf(
+        foo_pdf, table_regions=["120,235,492,194", "120,149,492,117"]
+    )
+    assert [t.data for t in tables] == [whole[:2], whole[-2:]]
+
+
 def test_lattice_narrow_column_gap(testdir):
     """Text hugging a shared ruling stays in its own column (#341)."""
     df = pd.DataFrame([["Symbol A1", "Drain current"], ["Symbol B2", "Gate voltage"]])
