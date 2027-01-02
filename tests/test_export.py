@@ -46,8 +46,9 @@ def test_export_textual_formats(tables, tmp_path, fmt, ext):
     assert list(tmp_path.glob(f"out-page-*{ext}"))
 
 
-def test_export_excel(tables, tmp_path):
-    out = tmp_path / "out.xlsx"
+@pytest.mark.parametrize("filename", ["out.xlsx", "out.XLSX"])
+def test_export_excel(tables, tmp_path, filename):
+    out = tmp_path / filename
     tables.export(str(out), f="excel")
     assert out.exists()
     # Both tables land as separate sheets.
@@ -168,8 +169,9 @@ def test_export_excel_pdf_with_control_characters(testdir, tmp_path):
     assert pd.read_excel(out, header=None).shape == tables[0].shape
 
 
-def test_table_to_excel_append_with_xlsxwriter_default(tmp_path):
-    out = tmp_path / "tables.xlsx"
+@pytest.mark.parametrize("filename", ["tables.xlsx", "tables.Xlsx"])
+def test_table_to_excel_append_with_xlsxwriter_default(tmp_path, filename):
+    out = tmp_path / filename
     _table([["first", "row"]], page=1).to_excel(str(out))
 
     # Simulate pandas' default when XlsxWriter is installed.
