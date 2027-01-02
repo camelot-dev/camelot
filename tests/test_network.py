@@ -18,6 +18,38 @@ def test_network(testdir):
     assert_frame_equal(df, tables[0].df)
 
 
+@pytest.mark.parametrize("flavor", ["network", "hybrid"])
+def test_column_tol_merges_donor_names(testdir, flavor):
+    filename = os.path.join(testdir, "tabula", "campaign_donors.pdf")
+    tables = camelot.read_pdf(filename, flavor=flavor, column_tol=10)
+
+    table = tables[-1]
+    assert table.flavor == "network"
+    assert table.shape == (56, 6)
+    assert table.data[1][0] == "MENA\nJUAN MARTÍN"
+
+
+def test_network_column_tol_default(testdir):
+    filename = os.path.join(testdir, "tabula", "campaign_donors.pdf")
+    tables = camelot.read_pdf(filename, flavor="network")
+    assert tables[0].shape == (56, 7)
+    assert tables[0].data[1][:2] == ["MENA", "JUAN MARTÍN"]
+
+    for column_tol in (0, -1):
+        tables_with_tol = camelot.read_pdf(
+            filename, flavor="network", column_tol=column_tol
+        )
+        assert_frame_equal(tables[0].df, tables_with_tol[0].df)
+
+
+def test_network_column_tol_below_default_gap(testdir):
+    filename = os.path.join(testdir, "rainfall_distribution.pdf")
+    tables = camelot.read_pdf(filename, flavor="network", column_tol=0.5)
+
+    assert tables[0].shape == (47, 9)
+    assert tables[0].data[2][:3] == ["S", "ACTUAL", "NORMAL"]
+
+
 def test_network_table_rotated(testdir):
     df = pd.DataFrame(data_network_table_rotated)
 

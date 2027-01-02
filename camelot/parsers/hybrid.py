@@ -62,9 +62,10 @@ class Hybrid(BaseParser):
     row_tol : int, optional (default: 2)
         Tolerance parameter used to combine text vertically,
         to generate rows.
-    column_tol : int, optional (default: 0)
+    column_tol : float, optional (default: 0)
         Tolerance parameter used to combine text horizontally,
-        to generate columns.
+        to generate columns. The Network parser uses a gap of 1.0 for
+        zero and negative values.
     engine : str, optional (default: 'combined')
         Line-detection engine for hybrid's **lattice half** (the network
         half is text-based and unaffected):

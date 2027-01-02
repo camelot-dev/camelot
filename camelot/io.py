@@ -272,9 +272,10 @@ def read_pdf(
     row_tol^ : int, optional (default: 2)
         Tolerance parameter used to combine text vertically,
         to generate rows.
-    column_tol^ : int, optional (default: 0)
+    column_tol^ : float, optional (default: 0)
         Tolerance parameter used to combine text horizontally,
-        to generate columns.
+        to generate columns. Network (including Hybrid's Network parser)
+        uses a gap of 1.0 for zero or negative values.
     process_background* : bool, optional (default: False)
         Process background lines.
     line_scale* : int, optional (default: 15)
