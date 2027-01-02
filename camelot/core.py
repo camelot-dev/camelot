@@ -1176,6 +1176,22 @@ def _write_excel_sheet(
                     cell.data_type = "s"
 
 
+def _align_stack_columns(table: Table) -> None:
+    """Keep the columns that survived hybrid's empty-column filter."""
+    if len(table.cols) <= table.df.shape[1]:
+        return
+    # The frame still carries the original column positions. Use them to
+    # select cells before giving the frame positional labels for concat.
+    positions = pd.RangeIndex(len(table.cols)).get_indexer(table.df.columns)
+    if -1 in positions:
+        return
+    table.cols = [table.cols[i] for i in positions]
+    table.cells = [[row[i] for i in positions] for row in table.cells]
+    table._cols_np_cache = None
+    table._col_widths_list = None
+    table.df = table.df.set_axis(range(len(positions)), axis=1)
+
+
 def _stack_background_colors(
     run: list[Table], out_dfs: list[pd.DataFrame]
 ) -> pd.DataFrame | None:
@@ -1188,7 +1204,7 @@ def _stack_background_colors(
         return None
     return pd.concat(
         [
-            t.background_colors.tail(len(df))
+            t.background_colors.tail(len(df)).set_axis(df.columns, axis=1)
             if t.background_colors is not None
             else pd.DataFrame(index=df.index, columns=df.columns, dtype=object)
             for t, df in zip(run, out_dfs, strict=True)
@@ -1220,12 +1236,14 @@ def _vstack_run(run: list[Table], drop_repeated_header: bool = False) -> Table:
         return copy.deepcopy(run[0])
 
     out = copy.deepcopy(run[0])
+    _align_stack_columns(out)
     out_dfs = [out.df]
 
     for nxt in run[1:]:
         # Only the first table contributes page metadata. Don't duplicate a
         # continuation's cached page image or parse details just to discard them.
         nxt_copy = copy.copy(nxt)
+        _align_stack_columns(nxt_copy)
         drop_header = drop_repeated_header and not nxt_copy.df.empty
         out_dfs.append(nxt_copy.df.iloc[1:] if drop_header else nxt_copy.df)
 
@@ -1489,7 +1507,7 @@ class TableList:
                 run.append(table)
                 continue
             head = run[-1]
-            same_cols = len(head.cols) == len(table.cols)
+            same_cols = head.df.shape[1] == table.df.shape[1]
             same_header = same_cols and (
                 match != "first_row"
                 or (
