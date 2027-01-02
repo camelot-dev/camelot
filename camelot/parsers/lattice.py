@@ -10,6 +10,7 @@ import cv2
 from ..backends import ImageConversionBackend
 from ..image_processing import _line_crossing
 from ..image_processing import adaptive_threshold
+from ..image_processing import coalesce_collinear_lines
 from ..image_processing import find_contours
 from ..image_processing import find_joints
 from ..image_processing import find_joints_from_lines
@@ -47,6 +48,21 @@ def _line_in_any_bbox(line, bboxes):
         if lxmax >= x0 and lxmin <= x1 and lymax >= y0 and lymin <= y1:
             return True
     return False
+
+
+def _clip_lines_to_regions(lines, regions, direction):
+    """Keep the parts of axis-aligned vector lines inside the given regions."""
+    clipped = []
+    for x0, y0, x1, y1 in lines:
+        for left, bottom, right, top in regions:
+            x_start, x_end = max(x0, left), min(x1, right)
+            y_start, y_end = max(y0, bottom), min(y1, top)
+            if x_start > x_end or y_start > y_end:
+                continue
+            if x_start < x_end or y_start < y_end:
+                clipped.append((x_start, y_start, x_end, y_end))
+    # Join the pieces again where regions overlap or touch.
+    return coalesce_collinear_lines(clipped, direction, tol=0)
 
 
 def _joints_in_bbox(h_lines, v_lines, bbox):
@@ -403,8 +419,8 @@ class Lattice(BaseParser):
         h_lines = find_lines_from_layout(layout, direction="horizontal")
         if self.table_regions is not None:
             region_bboxes = [bbox_from_str(r) for r in self.table_regions]
-            v_lines = [ln for ln in v_lines if _line_in_any_bbox(ln, region_bboxes)]
-            h_lines = [ln for ln in h_lines if _line_in_any_bbox(ln, region_bboxes)]
+            v_lines = _clip_lines_to_regions(v_lines, region_bboxes, "vertical")
+            h_lines = _clip_lines_to_regions(h_lines, region_bboxes, "horizontal")
         v_segments = self._stamp_vector_lines(v_lines, vertical_mask, image_scalers)
         h_segments = self._stamp_vector_lines(h_lines, horizontal_mask, image_scalers)
         return v_segments, h_segments
