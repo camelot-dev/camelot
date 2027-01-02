@@ -52,6 +52,19 @@ def test_per_page_invalid_kwarg_rejected(foo_pdf):
         )
 
 
+def test_auto_keeps_global_columns_for_stream_override(foo_pdf):
+    # Auto detects lattice on this page. It would discard columns before
+    # the per-page switch to stream, silently inferring seven columns.
+    columns = ["200,400"]
+    expected = camelot.read_pdf(foo_pdf, flavor="stream", columns=columns)
+    tables = camelot.read_pdf(
+        foo_pdf, flavor="auto", columns=columns, per_page={1: {"flavor": "stream"}}
+    )
+
+    assert tables[0].df.shape[1] == 3
+    assert tables[0].df.equals(expected[0].df)
+
+
 def test_per_page_flavor_is_case_insensitive(foo_pdf):
     per_page = {"1": {"flavor": "StReAm"}}
     tables = camelot.read_pdf(foo_pdf, per_page=per_page)

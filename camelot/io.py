@@ -5,6 +5,7 @@ import warnings
 from typing import Any
 
 from .core import TableList
+from .handlers import PARSERS
 from .handlers import FilepathOrBuffer
 from .handlers import PDFHandler
 from .utils import TemporaryDirectory
@@ -477,16 +478,17 @@ def _parse_auto(
             stacklevel=3,
         )
 
-        # Each page's overrides belong to the flavor detected for that page,
-        # so they are checked against it one page at a time. Validating the
-        # whole mapping once per group would check every override against
-        # both flavors and reject a kwarg that only one of them takes.
+        # Group by the parser that will actually run. Filtering global kwargs
+        # by the detected flavor first would drop options such as columns
+        # when a ruled page is explicitly assigned to stream.
         for pg, fl in page_flavor.items():
             if pg in per_page_norm:
-                _validate_per_page({pg: per_page_norm[pg]}, fl)
+                overrides = per_page_norm[pg]
+                _validate_per_page({pg: overrides}, fl)
+                page_flavor[pg] = overrides.get("flavor", fl)
 
         collected = []
-        for fl in ("lattice", "network"):
+        for fl in PARSERS:
             group_pages = sorted(pg for pg, f in page_flavor.items() if f == fl)
             if not group_pages:
                 continue
