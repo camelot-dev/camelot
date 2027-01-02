@@ -1146,11 +1146,19 @@ class Table:
             Output filepath.
 
         """
-        kw = {"if_exists": "replace", "index": False}
-        kw.update(kwargs)
-        table_name = f"page-{self.page}-table-{self.order}"
-        with closing(sqlite3.connect(path)) as conn:
-            self.df.to_sql(table_name, conn, **kw)
+        _write_sqlite(path, [self], **kwargs)
+
+
+def _write_sqlite(path: str, tables: list[Table], **kwargs: Any) -> None:
+    """Share one connection per export and commit each table separately."""
+    if not tables:
+        return
+    kw = {"if_exists": "replace", "index": False}
+    kw.update(kwargs)
+    with closing(sqlite3.connect(path)) as conn:
+        for table in tables:
+            table_name = f"page-{table.page}-table-{table.order}"
+            table.df.to_sql(table_name, conn, **kw)
             conn.commit()
 
 
@@ -1598,8 +1606,7 @@ class TableList:
                 self._compress_dir(filenames, **kwargs)
         elif f == "sqlite":
             filepath = os.path.join(dirname, basename)
-            for table in self._tables:
-                table.to_sqlite(filepath)
+            _write_sqlite(filepath, self._tables)
             if compress:
                 self._compress_dir([basename] if self._tables else [], **kwargs)
         else:
