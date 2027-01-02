@@ -110,9 +110,13 @@ class Stream(TextBaseParser):
         self.textedges.extend(relevant_textedges)
         # guess table areas using textlines and relevant edges
         table_bbox = textedges.get_table_areas(textlines, relevant_textedges)
-        # treat whole page as table area if no table areas found
+        # treat whole page as table area if no table areas found, or each
+        # table region if the search was restricted to regions
         if not table_bbox:
-            table_bbox = {(0, 0, self.pdf_width, self.pdf_height): None}
+            if self.table_regions:
+                table_bbox = {bbox_from_str(r): None for r in self.table_regions}
+            else:
+                table_bbox = {(0, 0, self.pdf_width, self.pdf_height): None}
 
         return table_bbox
 

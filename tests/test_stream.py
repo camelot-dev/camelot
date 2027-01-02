@@ -51,6 +51,26 @@ def test_stream_table_regions(testdir):
     assert_frame_equal(df, tables[0].df)
 
 
+@pytest.mark.parametrize(
+    "region",
+    ["120,234,492,218", "120,234,492,195", "120,234,492,179"],
+)
+def test_stream_table_regions_without_detected_table(foo_pdf, region):
+    # Too few rows for table detection: read the region, not the whole page.
+    tables = camelot.read_pdf(foo_pdf, flavor="stream", table_regions=[region])
+    expected = camelot.read_pdf(foo_pdf, flavor="stream", table_areas=[region])
+
+    assert len(tables) == 1
+    assert_frame_equal(expected[0].df, tables[0].df)
+
+
+def test_stream_table_regions_without_text(foo_pdf):
+    with pytest.warns(UserWarning, match="No tables found in table area"):
+        tables = camelot.read_pdf(foo_pdf, flavor="stream", table_regions=["0,10,5,0"])
+
+    assert len(tables) == 0
+
+
 def test_stream_table_areas(testdir):
     df = pd.DataFrame(data_stream_table_areas)
 
