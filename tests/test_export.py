@@ -64,6 +64,37 @@ def test_export_excel_omits_index_and_header(tables, tmp_path):
     assert sheets["page-2-table-1"].values.tolist() == [["e", "f"]]
 
 
+@pytest.mark.parametrize("fail_second", [False, True])
+def test_export_sqlite_reuses_and_closes_connection(
+    tables, tmp_path, monkeypatch, fail_second
+):
+    connections = []
+    connect = sqlite3.connect
+
+    def track_connection(path):
+        conn = connect(path)
+        connections.append(conn)
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", track_connection)
+    out = str(tmp_path / "tables.sqlite")
+    if fail_second:
+        tables[1].df.columns = ["duplicate", "duplicate"]
+        with pytest.raises(sqlite3.OperationalError, match="duplicate column"):
+            tables.export(out, f="sqlite")
+    else:
+        tables.export(out, f="sqlite")
+
+    assert len(connections) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed"):
+        connections[0].cursor()
+    with closing(connect(out)) as conn:
+        assert conn.execute('SELECT * FROM "page-1-table-1"').fetchall() == [
+            ("a", "b"),
+            ("c", "d"),
+        ]
+
+
 def test_export_sqlite(tables, tmp_path):
     out = tmp_path / "out.sqlite"
     tables.export(str(out), f="sqlite")
