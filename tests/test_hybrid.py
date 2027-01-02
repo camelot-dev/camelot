@@ -1,6 +1,7 @@
 import os
 
 import pandas as pd
+import pytest
 from pandas.testing import assert_frame_equal
 
 import camelot
@@ -259,3 +260,21 @@ def test_hybrid_copy_text(testdir):
     copied = camelot.read_pdf(filename, flavor="hybrid", copy_text=["v"])
 
     assert (copied[0].df == "").sum().sum() < (plain[0].df == "").sum().sum()
+
+
+def test_hybrid_whitespace_ignores_dropped_rows_and_columns(testdir):
+    dataset = "tabula/icdar2013-dataset/competition-dataset-eu"
+    tables = camelot.read_pdf(
+        os.path.join(testdir, dataset, "eu-017.pdf"), flavor="hybrid"
+    )
+
+    # Every cell of the first table has text.
+    assert tables[0].shape == (1, 6)
+    assert (tables[0].df != "").all(axis=None)
+    assert tables[0].whitespace == 0
+    assert tables[0].confidence == pytest.approx(tables[0].accuracy / 100)
+
+    # The second one keeps some empty cells.
+    empty = (tables[1].df == "").to_numpy()
+    assert 0 < empty.mean() < 1
+    assert tables[1].whitespace == pytest.approx(100 * empty.mean())
